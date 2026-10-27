@@ -8,6 +8,8 @@ import { FilterChips } from '../../components/chrome/FilterChips';
 import { ZonePanel } from '../../components/chrome/ZonePanel';
 import { Icon } from '../../components/chrome/Icon';
 import { TicketDetail } from '../../components/ticketDetail/TicketDetail';
+import { ComparisonTiles } from '../../components/comparison/ComparisonTiles';
+import { ComparisonView } from '../../components/comparison/ComparisonView';
 import { createDefaultSeatMapConfig } from '../config/defaults';
 import { getDealColor, getZoneColor, THEMES } from '../config/themes';
 import { useSeatMapConfig } from '../state/useSeatMapConfig';
@@ -18,6 +20,7 @@ import { useVenueManifest } from '../maplibre/useVenueManifest';
 import { ROW_ZOOM_MIN, SEAT_ZOOM_MIN } from '../maplibre/constants';
 import { fitVenue } from '../maplibre/fitVenue';
 import { useSeatMapPrototypeViewState } from '../state/useSeatMapPrototypeViewState';
+import { useComparison } from '../state/useComparison';
 import { useLayoutMode } from '../state/useLayoutMode';
 import { PrototypeControls } from './PrototypeControls';
 import { EMPTY_SELECTION } from '../model/types';
@@ -130,6 +133,7 @@ export function SeatMapRoot() {
     setCurrentScale,
     navigateFn,
   });
+  const comparison = useComparison(viewState.listings);
   const { resetViewState } = viewState;
   const hasActiveSelection = !!(
     viewState.selection.sectionId
@@ -141,9 +145,10 @@ export function SeatMapRoot() {
   const handleResetAll = useCallback(() => {
     resetConfig();
     resetViewState();
+    comparison.clearComparison();
     clearUrlParams();
     setControlsResetVersion((prev) => prev + 1);
-  }, [resetConfig, resetViewState]);
+  }, [resetConfig, resetViewState, comparison.clearComparison]);
 
   // For zone/deal themes: build per-section SeatColors with overridden available/connector
   const seatColorsBySection = useMemo(() => {
@@ -227,6 +232,24 @@ export function SeatMapRoot() {
   const showDetailOverlay = detailPhase !== 'closed';
   const detailListing = viewState.selectedListing || lastListingRef.current;
 
+  // --- Comparison ---
+  const detailListingId = detailListing?.listingId ?? null;
+  const { handleToggleCompare, closeComparison } = comparison;
+  const { handleSelectFromPanel } = viewState;
+
+  const handleToggleCompareFromDetail = useCallback(() => {
+    if (detailListingId) handleToggleCompare(detailListingId);
+  }, [detailListingId, handleToggleCompare]);
+
+  // Jump from the comparison view into a listing's detail page.
+  const handleViewFromComparison = useCallback((listing: Listing) => {
+    closeComparison();
+    // handleSelectFromPanel toggles back to the list when the listing is already
+    // open — skip it so "View" never closes the detail you're looking at.
+    if (viewState.selection.listingId === listing.listingId && viewState.viewMode === 'detail') return;
+    handleSelectFromPanel(listing);
+  }, [closeComparison, handleSelectFromPanel, viewState.selection.listingId, viewState.viewMode]);
+
   // Freeze panel selection during detail entry to prevent flash
   const panelSelectionRef = useRef<SelectionState>(viewState.selection);
   if (!isDetailOpen) {
@@ -303,6 +326,11 @@ export function SeatMapRoot() {
                         layoutMode={layoutMode}
                         initialQuantity={viewState.quantityFilter}
                         onBack={viewState.handleBackToListings}
+                        isCompared={!!detailListingId && comparison.isCompared(detailListingId)}
+                        comparedCount={comparison.comparedCount}
+                        isComparisonFull={comparison.isComparisonFull}
+                        onToggleCompare={handleToggleCompareFromDetail}
+                        onViewComparisons={comparison.openComparison}
                       />
                     </div>
                   </div>
@@ -368,6 +396,11 @@ export function SeatMapRoot() {
                   filteredPinsBySection={viewState.pinsBySection}
                 />
               </Suspense>
+              <ComparisonTiles
+                listings={comparison.comparedListings}
+                isMobile={isMobile}
+                onOpen={comparison.openComparison}
+              />
               {isMobile && (
                 <div
                   aria-hidden
@@ -465,6 +498,11 @@ export function SeatMapRoot() {
                   layoutMode={layoutMode}
                   initialQuantity={viewState.quantityFilter}
                   onBack={viewState.handleBackToListings}
+                  isCompared={!!detailListingId && comparison.isCompared(detailListingId)}
+                  comparedCount={comparison.comparedCount}
+                  isComparisonFull={comparison.isComparisonFull}
+                  onToggleCompare={handleToggleCompareFromDetail}
+                  onViewComparisons={comparison.openComparison}
                 />
               </div>
             </div>
@@ -472,6 +510,15 @@ export function SeatMapRoot() {
         </div>
         </div>
       </div>
+
+      <ComparisonView
+        isOpen={comparison.isComparisonOpen}
+        listings={comparison.comparedListings}
+        layoutMode={layoutMode}
+        onClose={comparison.closeComparison}
+        onRemove={comparison.handleRemoveFromComparison}
+        onView={handleViewFromComparison}
+      />
     </div>
   );
 }

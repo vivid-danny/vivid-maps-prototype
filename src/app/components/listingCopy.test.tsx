@@ -59,6 +59,11 @@ describe('rowless listing copy', () => {
         layoutMode="desktop"
         initialQuantity={2}
         onBack={() => undefined}
+        isCompared={false}
+        comparedCount={0}
+        isComparisonFull={false}
+        onToggleCompare={() => undefined}
+        onViewComparisons={() => undefined}
       />,
     );
 

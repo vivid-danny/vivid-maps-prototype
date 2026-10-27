@@ -12,10 +12,27 @@ interface TicketDetailProps {
   layoutMode: LayoutMode;
   initialQuantity: number;
   onBack: () => void;
+  isCompared: boolean;
+  comparedCount: number;
+  isComparisonFull: boolean;
+  onToggleCompare: () => void;
+  onViewComparisons: () => void;
   className?: string;
 }
 
-export function TicketDetail({ listing, eventInfo, layoutMode, initialQuantity, onBack, className = '' }: TicketDetailProps) {
+export function TicketDetail({
+  listing,
+  eventInfo,
+  layoutMode,
+  initialQuantity,
+  onBack,
+  isCompared,
+  comparedCount,
+  isComparisonFull,
+  onToggleCompare,
+  onViewComparisons,
+  className = '',
+}: TicketDetailProps) {
   const isMobile = layoutMode === 'mobile';
 
   return (
@@ -25,6 +42,11 @@ export function TicketDetail({ listing, eventInfo, layoutMode, initialQuantity, 
           seatViewUrl={listing.seatViewUrl}
           sectionLabel={listing.sectionLabel}
           onBack={onBack}
+          isCompared={isCompared}
+          comparedCount={comparedCount}
+          isComparisonFull={isComparisonFull}
+          onToggleCompare={onToggleCompare}
+          onViewComparisons={onViewComparisons}
         />
         <TicketDetailInfo listing={listing} />
         {!isMobile && <TicketDetailCheckout quantityAvailable={listing.quantityAvailable} initialQuantity={initialQuantity} />}

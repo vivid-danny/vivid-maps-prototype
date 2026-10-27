@@ -72,6 +72,68 @@
   animation: detailContentIn var(--detail-content-duration) var(--detail-content-easing);
 }
 
+/* ─── Comparison Tray + View ─────────────────────────────────── */
+
+@keyframes compareTileIn {
+  from { opacity: 0; transform: scale(0.8) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes compareSheetIn {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+
+@keyframes compareSheetOut {
+  from { transform: translateY(0); }
+  to   { transform: translateY(100%); }
+}
+
+@keyframes compareModalIn {
+  from { opacity: 0; transform: scale(0.96) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes compareModalOut {
+  from { opacity: 1; transform: scale(1) translateY(0); }
+  to   { opacity: 0; transform: scale(0.96) translateY(8px); }
+}
+
+@keyframes compareBackdropIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes compareBackdropOut {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+.compare-tile {
+  animation: compareTileIn 200ms var(--detail-slide-easing-in) backwards;
+}
+
+.compare-sheet--entering {
+  animation: compareSheetIn var(--detail-slide-duration) var(--detail-slide-easing-in) forwards;
+}
+.compare-sheet--exiting {
+  animation: compareSheetOut var(--detail-slide-duration) var(--detail-slide-easing-out) forwards;
+}
+
+.compare-modal--entering {
+  animation: compareModalIn 200ms var(--detail-slide-easing-in) forwards;
+}
+.compare-modal--exiting {
+  animation: compareModalOut 180ms var(--detail-slide-easing-out) forwards;
+}
+
+.compare-backdrop--entering {
+  animation: compareBackdropIn 200ms ease-out forwards;
+}
+.compare-backdrop--exiting {
+  animation: compareBackdropOut 180ms ease-in forwards;
+}
+
 html, body, #root {
   height: 100%;
   margin: 0;
