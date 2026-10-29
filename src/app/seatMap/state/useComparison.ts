@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Listing } from '../model/types';
+import type { ComparisonModel } from '../config/types';
 import {
   MAX_COMPARISON,
   reconcileComparison,
@@ -13,8 +14,11 @@ import {
  *
  * `listings` is the quantity-filtered set from useSeatMapPrototypeViewState — a
  * compared listing that drops out of that set leaves the comparison too.
+ *
+ * Switching interaction model resets the comparison so each model is demoed from a
+ * clean start.
  */
-export function useComparison(listings: Listing[]) {
+export function useComparison(listings: Listing[], comparisonModel: ComparisonModel) {
   const [comparedIds, setComparedIds] = useState<string[]>([]);
   const [isComparisonOpen, setIsComparisonOpen] = useState(false);
 
@@ -44,6 +48,10 @@ export function useComparison(listings: Listing[]) {
     setComparedIds([]);
     setIsComparisonOpen(false);
   }, []);
+
+  useEffect(() => {
+    clearComparison();
+  }, [comparisonModel, clearComparison]);
 
   const openComparison = useCallback(() => setIsComparisonOpen(true), []);
   const closeComparison = useCallback(() => setIsComparisonOpen(false), []);

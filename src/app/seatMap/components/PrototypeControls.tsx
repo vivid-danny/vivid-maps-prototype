@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import type { DisplayMode } from '../model/types';
-import type { SeatMapConfig } from '../config/types';
+import type { ComparisonModel, SeatMapConfig } from '../config/types';
+import { COMPARISON_MODELS } from '../config/types';
 import { THEME_IDS, THEME_LABELS } from '../config/themes';
 import type { ThemeId } from '../config/themes';
 
@@ -280,6 +281,26 @@ export function PrototypeControls({
                     />
                     Show seat connectors
                   </label>
+                </div>
+              </div>
+            </div>
+
+            <div className="mb-6">
+              <div className="text-[11px] font-bold text-foreground mb-3">Comparison</div>
+              <div className="space-y-4">
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1.5">Interaction Model</label>
+                  <ToggleGroup
+                    options={COMPARISON_MODELS}
+                    value={config.comparisonModel}
+                    onChange={(comparisonModel: ComparisonModel) => onConfigChange({ comparisonModel })}
+                    getLabel={(m) => (m === 'a' ? 'Model A' : 'Model B')}
+                  />
+                  <p className="mt-1.5 text-[10px] leading-snug text-gray-400">
+                    {config.comparisonModel === 'a'
+                      ? 'Add from the ticket detail page. Tiles stack over the map.'
+                      : 'Add from the listing card on hover / long-press. Row sits under the filters.'}
+                  </p>
                 </div>
               </div>
             </div>

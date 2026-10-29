@@ -12,6 +12,7 @@ interface TicketDetailProps {
   layoutMode: LayoutMode;
   initialQuantity: number;
   onBack: () => void;
+  compareEnabled: boolean;
   isCompared: boolean;
   comparedCount: number;
   isComparisonFull: boolean;
@@ -26,6 +27,7 @@ export function TicketDetail({
   layoutMode,
   initialQuantity,
   onBack,
+  compareEnabled,
   isCompared,
   comparedCount,
   isComparisonFull,
@@ -42,6 +44,7 @@ export function TicketDetail({
           seatViewUrl={listing.seatViewUrl}
           sectionLabel={listing.sectionLabel}
           onBack={onBack}
+          compareEnabled={compareEnabled}
           isCompared={isCompared}
           comparedCount={comparedCount}
           isComparisonFull={isComparisonFull}

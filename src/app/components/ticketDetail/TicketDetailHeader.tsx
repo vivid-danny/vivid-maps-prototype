@@ -5,6 +5,8 @@ interface TicketDetailHeaderProps {
   seatViewUrl: string;
   sectionLabel: string;
   onBack: () => void;
+  /** Comparison model A only — model B adds from the listing card instead. */
+  compareEnabled: boolean;
   isCompared: boolean;
   comparedCount: number;
   isComparisonFull: boolean;
@@ -18,6 +20,7 @@ export function TicketDetailHeader({
   seatViewUrl,
   sectionLabel,
   onBack,
+  compareEnabled,
   isCompared,
   comparedCount,
   isComparisonFull,
@@ -40,6 +43,7 @@ export function TicketDetailHeader({
         <X className="w-4 h-4" />
       </button>
 
+      {compareEnabled && (
       <div className="absolute top-3 right-3 flex items-center gap-2">
         {comparedCount > 0 && (
           <button
@@ -71,6 +75,7 @@ export function TicketDetailHeader({
           {isCompared ? 'Added' : 'Compare'}
         </button>
       </div>
+      )}
     </div>
   );
 }

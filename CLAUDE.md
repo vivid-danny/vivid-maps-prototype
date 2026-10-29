@@ -55,7 +55,10 @@ Important MapLibre files:
 
 - Do not document row/seat unavailable state as `feature-state` driven.
 - Do not document row muting as `parentMuted` feature-state driven.
-- The current hover-intent hook is effectively immediate (`0ms`), not a 100ms or 200ms delay.
+- The hover-intent hook defaults to `0ms` — effectively immediate — for map and listings-panel
+  hover, not a 100ms or 200ms delay. It accepts a per-caller `delayMs` override; the only
+  caller that passes one is the Model B compare-button reveal in `ListingCard`
+  (`COMPARE_REVEAL_DWELL_MS`, 250ms).
 
 ## Adding A Venue
 

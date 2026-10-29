@@ -3,19 +3,26 @@ import { useRef, useEffect, useCallback } from 'react';
 const HOVER_DELAY_MS = 0;
 
 /**
- * Delays cross-component hover callbacks by HOVER_DELAY_MS while allowing
- * immediate local visual feedback. Cancels pending callbacks on leave/unmount.
+ * Delays cross-component hover callbacks while allowing immediate local visual
+ * feedback. Cancels pending callbacks on leave/unmount — so leaving before the
+ * delay elapses fires nothing at all, which is what makes a pass-through inert.
+ *
+ * `delayMs` defaults to HOVER_DELAY_MS (0, i.e. next macrotask) for map/panel
+ * hover. Pass a real dwell when the pointer should have to settle first.
  */
 export function useHoverIntent<T>(
   onHoverChange: ((value: T) => void) | undefined,
-  clearValue: T
+  clearValue: T,
+  delayMs: number = HOVER_DELAY_MS
 ): { enter: (value: T) => void; leave: () => void } {
   const timeoutRef = useRef<number | null>(null);
   const hasFiredRef = useRef(false);
   const callbackRef = useRef(onHoverChange);
+  const delayRef = useRef(delayMs);
 
-  // Keep callback ref fresh without invalidating enter/leave
+  // Keep refs fresh without invalidating enter/leave
   callbackRef.current = onHoverChange;
+  delayRef.current = delayMs;
 
   useEffect(() => {
     return () => {
@@ -35,7 +42,7 @@ export function useHoverIntent<T>(
       hasFiredRef.current = true;
       timeoutRef.current = null;
       callbackRef.current?.(value);
-    }, HOVER_DELAY_MS);
+    }, delayRef.current);
   }, []);
 
   const leave = useCallback(() => {

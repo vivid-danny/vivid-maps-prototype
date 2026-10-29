@@ -2,6 +2,8 @@ import type { DisplayMode } from '../model/types';
 import type { ThemeId } from '../config/themes';
 import { THEME_IDS } from '../config/themes';
 import { DEFAULT_SEAT_MAP_CONFIG } from '../config/defaults';
+import type { ComparisonModel } from '../config/types';
+import { COMPARISON_MODELS } from '../config/types';
 
 const DISPLAY_MODES: readonly DisplayMode[] = ['sections', 'rows', 'seats'];
 
@@ -10,6 +12,7 @@ const DEFAULTS = {
   zoomedDisplay: DEFAULT_SEAT_MAP_CONFIG.zoomedDisplay as DisplayMode,
   theme: DEFAULT_SEAT_MAP_CONFIG.theme as ThemeId,
   showConnectors: DEFAULT_SEAT_MAP_CONFIG.showConnectors,
+  comparisonModel: DEFAULT_SEAT_MAP_CONFIG.comparisonModel,
 };
 
 export interface UrlParamValues {
@@ -17,6 +20,7 @@ export interface UrlParamValues {
   zoomedDisplay?: DisplayMode;
   theme?: ThemeId;
   showConnectors?: boolean;
+  comparisonModel?: ComparisonModel;
 }
 
 function readUrlParams(): UrlParamValues {
@@ -44,6 +48,11 @@ function readUrlParams(): UrlParamValues {
     result.showConnectors = showConnectors === 'true';
   }
 
+  const comparisonModel = params.get('comparisonModel');
+  if (comparisonModel && (COMPARISON_MODELS as readonly string[]).includes(comparisonModel)) {
+    result.comparisonModel = comparisonModel as ComparisonModel;
+  }
+
   return result;
 }
 
@@ -52,6 +61,7 @@ export function syncToUrl(values: {
   zoomedDisplay: DisplayMode;
   theme: ThemeId;
   showConnectors: boolean;
+  comparisonModel: ComparisonModel;
 }) {
   if (typeof window === 'undefined') return;
   const params = new URLSearchParams();
@@ -60,6 +70,7 @@ export function syncToUrl(values: {
   if (values.zoomedDisplay !== DEFAULTS.zoomedDisplay) params.set('zoomedDisplay', values.zoomedDisplay);
   if (values.theme !== DEFAULTS.theme) params.set('theme', values.theme);
   if (values.showConnectors !== DEFAULTS.showConnectors) params.set('showConnectors', String(values.showConnectors));
+  if (values.comparisonModel !== DEFAULTS.comparisonModel) params.set('comparisonModel', values.comparisonModel);
 
   const search = params.toString();
   const newUrl = search ? `${window.location.pathname}?${search}` : window.location.pathname;

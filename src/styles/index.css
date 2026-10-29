@@ -109,8 +109,22 @@
   to   { opacity: 0; }
 }
 
+@keyframes compareRowIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
 .compare-tile {
   animation: compareTileIn 200ms var(--detail-slide-easing-in) backwards;
+}
+
+.compare-row {
+  animation: compareRowIn 220ms var(--detail-slide-easing-in) backwards;
+}
+
+/* Mobile: fade the trailing edge so a clipped chip reads as "scrolls" rather than "broken" */
+.compare-row__scroller {
+  mask-image: linear-gradient(to right, black calc(100% - 20px), transparent 100%);
 }
 
 .compare-sheet--entering {

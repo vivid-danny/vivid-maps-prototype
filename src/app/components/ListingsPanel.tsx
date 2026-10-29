@@ -13,12 +13,42 @@ interface ListingsPanelProps {
   onHoverListing: (listing: Listing | null) => void;
   disableHover?: boolean;
   onPolePosition?: (listing: Listing | null) => void;
+  /** Comparison model B: show the slide-in compare button on each card. */
+  compareEnabled?: boolean;
+  comparedIds?: string[];
+  isComparisonFull?: boolean;
+  onToggleCompare?: (listingId: string) => void;
 }
 
-export function ListingsPanel({ className, listings, selection, hoverState, onSelectListing, onHoverListing, disableHover, onPolePosition }: ListingsPanelProps) {
+export function ListingsPanel({
+  className,
+  listings,
+  selection,
+  hoverState,
+  onSelectListing,
+  onHoverListing,
+  disableHover,
+  onPolePosition,
+  compareEnabled = false,
+  comparedIds,
+  isComparisonFull = false,
+  onToggleCompare,
+}: ListingsPanelProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [sortBy, setSortBy] = useState<'price' | 'dealScore'>('price');
   const [containerMounted, setContainerMounted] = useState(false);
+  // Mobile long-press reveal — one card at a time. Local on purpose: keeps
+  // SeatMapRoot and its whole subtree out of the re-render.
+  const [revealedListingId, setRevealedListingId] = useState<string | null>(null);
+
+  const handleLongPress = useCallback((listingId: string) => {
+    setRevealedListingId(listingId);
+  }, []);
+
+  // "Stays until tapped elsewhere" — scrolling the list retracts it.
+  const handleScroll = useCallback(() => {
+    setRevealedListingId((prev) => (prev === null ? prev : null));
+  }, []);
 
   const scrollContainerCallbackRef = useCallback((node: HTMLDivElement | null) => {
     (scrollContainerRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
@@ -108,6 +138,7 @@ export function ListingsPanel({ className, listings, selection, hoverState, onSe
       {/* Scrollable virtualized list */}
       <div
         ref={scrollContainerCallbackRef}
+        onScroll={compareEnabled ? handleScroll : undefined}
         className="flex-1 overflow-y-auto no-scrollbar"
       >
         {sortedListings.length === 0 ? (
@@ -144,6 +175,12 @@ export function ListingsPanel({ className, listings, selection, hoverState, onSe
                     onClick={onSelectListing}
                     onHover={onHoverListing}
                     disableHover={disableHover}
+                    compareEnabled={compareEnabled}
+                    isCompared={comparedIds?.includes(listing.listingId) ?? false}
+                    isComparisonFull={isComparisonFull}
+                    onToggleCompare={onToggleCompare}
+                    isRevealed={revealedListingId === listing.listingId}
+                    onLongPress={handleLongPress}
                   />
                 </div>
               );

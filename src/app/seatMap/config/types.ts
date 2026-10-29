@@ -1,6 +1,9 @@
 import type { DisplayMode, SeatColors } from '../model/types';
 import type { ThemeId } from './themes';
 
+export const COMPARISON_MODELS = ['a', 'b'] as const;
+export type ComparisonModel = (typeof COMPARISON_MODELS)[number];
+
 export type PinDensityConfig = {
   sections: number;
   rows: number;
@@ -22,6 +25,7 @@ export interface SeatMapConfig {
   zoomedDisplay: DisplayMode;
   connectorWidth: number;
   showConnectors: boolean;
+  comparisonModel: ComparisonModel;
   sectionStrokeWidth: number;
   venueStrokeWidth: number;
   seatColors: SeatColors;
