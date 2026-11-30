@@ -47,6 +47,8 @@ interface ZoneListingsPanelProps {
   onHoverListing: (listing: ZoneListing | null) => void;
   sortBy: SortBy;
   onSortByChange: (sortBy: SortBy) => void;
+  /** Mobile moves sort to the filter bar and lets the count scroll away. */
+  isMobile?: boolean;
 }
 
 /**
@@ -86,10 +88,16 @@ function SortControl({
   );
 }
 
-/** Base-prototype header pattern: bold count, unbolded secondary remainder. */
+/**
+ * Base-prototype header pattern: bold count, unbolded secondary remainder.
+ *
+ * Sizing is left to the caller on purpose: `flex-1` means "take the rest of the
+ * row" beside the sort control, but inside the column scroll area it means
+ * "shrink to nothing", which collapses the header to zero height.
+ */
 function Header({ text, className }: { text: HeaderText; className?: string }) {
   return (
-    <h2 className={`min-w-0 flex-1 truncate text-small font-bold text-ink ${className ?? ''}`}>
+    <h2 className={`min-w-0 truncate text-small font-bold text-ink ${className ?? ''}`}>
       {text.count}
       {text.detail && <span className="font-normal text-ink-secondary"> {text.detail}</span>}
     </h2>
@@ -142,18 +150,26 @@ export function ZoneListingsPanel({
   onHoverListing,
   sortBy,
   onSortByChange,
+  isMobile = false,
 }: ZoneListingsPanelProps) {
   const isEmpty = model.totalVisible === 0;
   const lowestPriceLabels = useMemo(() => buildLowestPriceLabels(model), [model]);
 
   return (
     <div className={`flex min-h-0 flex-col bg-white ${className ?? ''}`}>
-      <div className="mb-4 flex h-6 shrink-0 items-center gap-2 bg-white">
-        <Header text={model.resultsHeader} />
-        <SortControl sortBy={sortBy} onSortByChange={onSortByChange} />
-      </div>
+      {/* Desktop pins the count and its sort control above the list. */}
+      {!isMobile && (
+        <div className="mb-4 flex h-6 shrink-0 items-center gap-2 bg-white">
+          <Header text={model.resultsHeader} className="flex-1" />
+          <SortControl sortBy={sortBy} onSortByChange={onSortByChange} />
+        </div>
+      )}
 
       <div className="no-scrollbar flex flex-1 flex-col gap-5 overflow-y-auto pb-3">
+        {/* Mobile has no room to hold it: the count scrolls away with the list,
+            and sort lives on the filter bar instead. */}
+        {isMobile && <Header text={model.resultsHeader} className="shrink-0" />}
+
         {isEmpty && (
           <p className="py-8 text-center text-small text-ink-muted">
             No listings match these filters.

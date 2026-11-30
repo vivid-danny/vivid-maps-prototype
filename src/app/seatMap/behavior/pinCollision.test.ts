@@ -86,3 +86,43 @@ describe('computeCollisionHiddenPins', () => {
     expect(hidden).toEqual(new Set(['b']));
   });
 });
+
+describe('muted pins', () => {
+  const at = (id: string, x: number, overrides: Partial<ScreenPin> = {}): ScreenPin => ({
+    id,
+    screenX: x,
+    screenY: 0,
+    isSelected: false,
+    isHovered: false,
+    dealScore: 0,
+    price: 10_000,
+    ...overrides,
+  });
+
+  it('gives way to an unmuted pin even when it is cheaper', () => {
+    const hidden = computeCollisionHiddenPins(
+      [at('cheap-muted', 0, { price: 100, isMuted: true }), at('dear-in-zone', 10, { price: 900 })],
+      60,
+    );
+    expect(hidden.has('cheap-muted')).toBe(true);
+    expect(hidden.has('dear-in-zone')).toBe(false);
+  });
+
+  it('still falls back to price between two muted pins', () => {
+    const hidden = computeCollisionHiddenPins(
+      [at('dear', 0, { price: 900, isMuted: true }), at('cheap', 10, { price: 100, isMuted: true })],
+      60,
+    );
+    expect(hidden.has('dear')).toBe(true);
+    expect(hidden.has('cheap')).toBe(false);
+  });
+
+  it('leaves pins with no muting flag ranked by price as before', () => {
+    const hidden = computeCollisionHiddenPins(
+      [at('dear', 0, { price: 900 }), at('cheap', 10, { price: 100 })],
+      60,
+    );
+    expect(hidden.has('dear')).toBe(true);
+    expect(hidden.has('cheap')).toBe(false);
+  });
+});

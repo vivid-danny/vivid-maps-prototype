@@ -162,7 +162,21 @@ export function buildPanelModel(
   tier1.sort(byRank);
   tier2.sort(byRank);
 
-  const labels = selectedSectionLabels(selectedShapeIds);
+  /*
+   * The header names the sections the count is actually about, not every
+   * section the buyer clicked. Selecting AL1, 121 and 105 when only 105 has
+   * inventory reads "1 listing in Section 105" -- naming all three would imply
+   * the other two contributed something.
+   *
+   * With nothing in Tier 1 there is no contributing section, so it falls back to
+   * the full selection: "0 listings in Sections AL1, 121" is the useful answer
+   * to what was asked.
+   */
+  const selectedLabels = selectedSectionLabels(selectedShapeIds);
+  const contributingShapeIds = selectedShapeIds.filter((shapeId) =>
+    tier1.some((listing) => listing.shapeId === shapeId),
+  );
+  const labels = tier1.length > 0 ? selectedSectionLabels(contributingShapeIds) : selectedLabels;
   const sectionList = formatSectionList(labels);
 
   /*
