@@ -381,6 +381,7 @@ export function ZoneVenueMap({
         screenY: point.y,
         isSelected: meta.isSelected,
         isHovered: false,
+        isMuted: meta.isMuted,
         dealScore: 0,
         price: meta.price,
       }];

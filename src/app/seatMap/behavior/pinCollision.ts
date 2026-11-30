@@ -4,6 +4,8 @@ export interface ScreenPin {
   screenY: number;
   isSelected: boolean;
   isHovered: boolean;
+  /** Pushed back by a selection elsewhere. Loses every collision it is in. */
+  isMuted?: boolean;
   dealScore: number;
   price: number;
 }
@@ -18,8 +20,12 @@ export const MOBILE_MIN_PIXEL_DISTANCE = 47;
  * Given pins with screen-pixel positions, returns the IDs of pins that should
  * be hidden because they overlap a higher-priority pin.
  *
- * Priority (descending): selected > hovered > dealScore > lower price.
- * Selected and hovered pins are never hidden.
+ * Priority (descending): selected > hovered > not muted > dealScore > lower
+ * price. Selected and hovered pins are never hidden.
+ *
+ * Muting outranks price because a muted pin is, by definition, outside what the
+ * buyer is looking at — a cheap one should not shoulder out the pin for the
+ * region they actually selected.
  */
 export function computeCollisionHiddenPins(
   pins: ScreenPin[],
@@ -32,6 +38,8 @@ export function computeCollisionHiddenPins(
     if (a.isSelected !== b.isSelected) return a.isSelected ? -1 : 1;
     // Hovered pins next
     if (a.isHovered !== b.isHovered) return a.isHovered ? -1 : 1;
+    // Then anything not pushed back by a selection elsewhere
+    if (!!a.isMuted !== !!b.isMuted) return a.isMuted ? 1 : -1;
     // Higher deal score wins
     const scoreDiff = b.dealScore - a.dealScore;
     if (scoreDiff !== 0) return scoreDiff;

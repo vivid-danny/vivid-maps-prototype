@@ -1,4 +1,4 @@
-import { SHAPES_BY_ZONE, ZONE_NAME, shapeCenter } from '../data/venue';
+import { SHAPES_BY_ZONE, ZONE_NAME } from '../data/venue';
 import type { Filters, ZoneId, ZoneListing } from '../types';
 import { isDisplayable, passesFilters } from './visibility';
 
@@ -29,40 +29,23 @@ export interface PinContext {
   selectedListingId: string | null;
 }
 
-/** The section of a zone closest to the zone's centre, used when nothing else anchors. */
-function representativeShapeId(zoneId: ZoneId): string | null {
-  const shapes = SHAPES_BY_ZONE.get(zoneId) ?? [];
-  if (shapes.length === 0) return null;
-  const centers = shapes.map((shape) => ({ shape, center: shapeCenter(shape) }));
-  const cx = centers.reduce((a, c) => a + c.center[0], 0) / centers.length;
-  const cy = centers.reduce((a, c) => a + c.center[1], 0) / centers.length;
-  let best = centers[0]!;
-  let bestDistance = Infinity;
-  for (const candidate of centers) {
-    const dx = candidate.center[0] - cx;
-    const dy = candidate.center[1] - cy;
-    const distance = dx * dx + dy * dy;
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best = candidate;
-    }
-  }
-  return best.shape.shapeId;
-}
-
 /**
- * The price a grouped pin shows: the selected listing's, when the buyer has one
- * open inside the group, otherwise the cheapest the group has. Also reports
- * which listing that was, so the pin can hang off its section.
+ * Which listing a pin speaks for: the one the buyer has open, when it is inside
+ * the group, otherwise the cheapest in it.
+ *
+ * Zone-only listings are excluded outright. A pin is a claim about the section
+ * it sits on, and a listing with no section gives us nowhere to put one — the
+ * zone's fill already says where that inventory is.
  */
-function groupPrice(
+function pinnableWinner(
   listings: ZoneListing[],
   selectedListingId: string | null,
 ): ZoneListing | null {
-  if (listings.length === 0) return null;
-  const selected = listings.find((l) => l.listingId === selectedListingId);
+  const pinnable = listings.filter((l) => l.shapeId !== null);
+  if (pinnable.length === 0) return null;
+  const selected = pinnable.find((l) => l.listingId === selectedListingId);
   if (selected) return selected;
-  return listings.reduce((a, b) => (a.price <= b.price ? a : b));
+  return pinnable.reduce((a, b) => (a.price <= b.price ? a : b));
 }
 
 /**
@@ -71,6 +54,10 @@ function groupPrice(
  * A section the buyer picked keeps its own pin. Everything else in a touched
  * zone collapses into a single pin, because a highlight that covers a region
  * wants one price for the region, not one per section inside it.
+ *
+ * Invariant: every pin is priced from a listing that names a section, and sits
+ * on that listing's own section. A section with no section-level inventory
+ * therefore never carries a pin, whatever its zone holds.
  */
 export function buildPins(
   listings: ZoneListing[],
@@ -88,14 +75,11 @@ export function buildPins(
 
     // A zone the pointer or a chip has claimed: one price for the whole thing.
     if (collapsed.has(zoneId)) {
-      const winner = groupPrice(inZone, context.selectedListingId);
-      // Hang it off the winning listing's own section when it has one; a
-      // zone-only winner has none, so fall back to the zone's middle section.
-      const anchor = winner?.shapeId ?? representativeShapeId(zoneId);
-      if (winner && anchor) {
+      const winner = pinnableWinner(inZone, context.selectedListingId);
+      if (winner?.shapeId) {
         pins.push({
           key: `zone:${zoneId}`,
-          anchorShapeId: anchor,
+          anchorShapeId: winner.shapeId,
           price: winner.price,
           name: ZONE_NAME[zoneId],
           target: { kind: 'zone', zoneId },
@@ -108,7 +92,7 @@ export function buildPins(
       // Each explicitly picked section keeps its own pin...
       for (const shape of pickedHere) {
         const here = inZone.filter((l) => l.shapeId === shape.shapeId);
-        const winner = groupPrice(here, context.selectedListingId);
+        const winner = pinnableWinner(here, context.selectedListingId);
         if (!winner) continue;
         pins.push({
           key: `shape:${shape.shapeId}`,
@@ -120,13 +104,12 @@ export function buildPins(
       }
 
       // ...and the rest of its zone collapses, mirroring the list's second tier.
-      const rest = inZone.filter((l) => !l.shapeId || !selected.has(l.shapeId));
-      const winner = groupPrice(rest, context.selectedListingId);
-      const anchor = winner?.shapeId ?? representativeShapeId(zoneId);
-      if (winner && anchor) {
+      const rest = inZone.filter((l) => l.shapeId && !selected.has(l.shapeId));
+      const winner = pinnableWinner(rest, context.selectedListingId);
+      if (winner?.shapeId) {
         pins.push({
           key: `zone-rest:${zoneId}`,
-          anchorShapeId: anchor,
+          anchorShapeId: winner.shapeId,
           price: winner.price,
           name: `Elsewhere in ${ZONE_NAME[zoneId]}`,
           target: { kind: 'zone', zoneId },
@@ -138,7 +121,7 @@ export function buildPins(
     // Untouched zone: a pin per section that has section-level inventory.
     for (const shape of shapes) {
       const here = inZone.filter((l) => l.shapeId === shape.shapeId);
-      const winner = groupPrice(here, context.selectedListingId);
+      const winner = pinnableWinner(here, context.selectedListingId);
       if (!winner) continue;
       pins.push({
         key: `shape:${shape.shapeId}`,

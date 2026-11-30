@@ -285,6 +285,7 @@ export function ZoneInventoryRoot() {
       onHoverListing={handleHoverListing}
       sortBy={sortBy}
       onSortByChange={setSortBy}
+      isMobile={isMobile}
     />
   );
 
@@ -316,6 +317,8 @@ export function ZoneInventoryRoot() {
             priceRangeIndex={priceRangeIndex}
             onQuantityChange={setQuantity}
             onPriceRangeChange={setPriceRangeIndex}
+            sortBy={sortBy}
+            onSortByChange={setSortBy}
           />
           <ZonePanel
             variant="mobile"

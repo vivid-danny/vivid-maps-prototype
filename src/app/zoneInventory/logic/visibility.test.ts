@@ -256,3 +256,35 @@ describe('zoneShapeIds', () => {
     expect(new Set(siblings)).toEqual(new Set(all.filter((id) => id !== '119')));
   });
 });
+
+describe('the header names only the sections that contributed', () => {
+  it('skips selected sections that have no listings', () => {
+    // AL1 and 121 are both empty; only 105 has inventory.
+    const model = buildPanelModel(ZONE_LISTINGS, ['AL1', '121', '105'], NO_FILTER);
+    const from105 = ZONE_LISTINGS.filter((l) => l.shapeId === '105');
+    expect(from105.length).toBeGreaterThan(0);
+    expect(model.exact!.listings.every((l) => l.shapeId === '105')).toBe(true);
+    expect(model.resultsHeader.detail).toBe('in Section 105');
+  });
+
+  it('names every contributing section when several have listings', () => {
+    const model = buildPanelModel(ZONE_LISTINGS, ['119', '121', '122'], NO_FILTER);
+    // 121 is empty and must not appear; 119 and 122 both have inventory.
+    expect(model.resultsHeader.detail).toBe('in Sections 119, 122');
+  });
+
+  it('falls back to the whole selection when nothing contributed', () => {
+    // Neither section has inventory, so there is no contributing set to name.
+    const model = buildPanelModel(ZONE_LISTINGS, ['AL1', '121'], NO_FILTER);
+    expect(model.exact).toBeNull();
+    expect(model.resultsHeader).toEqual({
+      count: '0 listings',
+      detail: 'in Sections AL1, 121',
+    });
+  });
+
+  it('keeps the single-section wording when only one contributes', () => {
+    const model = buildPanelModel(ZONE_LISTINGS, ['119'], NO_FILTER);
+    expect(model.resultsHeader.detail).toBe('in Section 119');
+  });
+});
