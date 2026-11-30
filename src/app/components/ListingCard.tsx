@@ -6,10 +6,23 @@ import { useLongPress } from './useLongPress';
 import { formatPrice, PERK_LABELS } from '../seatMap/behavior/utils';
 import { resolveInteractionState } from '../seatMap/behavior/visualState';
 import { MAX_COMPARISON } from '../seatMap/behavior/comparison';
+import { MetaLine } from './listingRow/MetaLine';
+import { PriceStack } from './listingRow/PriceStack';
 
-const LISTING_CARD_PADDING = { top: 8, right: 16, bottom: 8, left: 8 };
+/**
+ * Production's listing row: an 80px band whose left edge is a zone-colored
+ * accent bar, then the seat view, then the text block, then the price lane.
+ * The row's border sits on the thumbnail and the two text columns rather than
+ * wrapping the whole card, so the accent bar reads as the card's edge.
+ */
+const CARD_COLORS: Record<string, { bg: string; border: string }> = {
+  available: { bg: '#FFFFFF', border: '#D3D3DC' },
+  hover:     { bg: '#F6F6FB', border: '#717488' },
+  pressed:   { bg: '#F6F6FB', border: '#717488' },
+  selected:  { bg: '#F6F6FB', border: '#717488' },
+};
 
-/** Width of the slide-in compare button. Content shifts right by the same amount. */
+/** Width of the slide-in compare button. The row's lanes make room by the same amount. */
 const COMPARE_BUTTON_WIDTH = 44;
 
 /**
@@ -19,17 +32,14 @@ const COMPARE_BUTTON_WIDTH = 44;
  */
 const COMPARE_REVEAL_DWELL_MS = 250;
 
-const CARD_COLORS = {
-  default:  { bg: '#FFFFFF', border: '#E0DCE3' },
-  hover:    { bg: '#F6F6FB', border: '#717488' },
-  pressed:  { bg: '#F6F6FB', border: '#717488' },
-  selected: { bg: '#F6F6FB', border: '#717488' },
-};
-
 interface ListingCardProps {
   listing: Listing;
   isSelected: boolean;
   isHovered: boolean;
+  /** Zone color for the accent bar, or null when the map isn't zone-colored. */
+  accentColor: string | null;
+  /** Cheapest listing in its section; drives production's green line. */
+  isLowestInSection?: boolean;
   onClick: (listing: Listing) => void;
   onHover: (listing: Listing | null) => void;
   disableHover?: boolean;
@@ -48,6 +58,8 @@ function ListingCardInner({
   listing,
   isSelected,
   isHovered,
+  accentColor,
+  isLowestInSection = false,
   onClick,
   onHover,
   disableHover = false,
@@ -92,34 +104,13 @@ function ListingCardInner({
     setRevealDwelled(false); // retract immediately, even mid-dwell
   };
 
-  const cardBase = 'flex items-center justify-between rounded-md border cursor-pointer transition-colors ';
-  let cardClass = cardBase;
-  if (compareEnabled) {
-    cardClass += 'relative overflow-hidden select-none [-webkit-touch-callout:none] ';
-  }
-  const paddingStyle = {
-    paddingTop: LISTING_CARD_PADDING.top,
-    paddingRight: LISTING_CARD_PADDING.right,
-    paddingBottom: LISTING_CARD_PADDING.bottom,
-    paddingLeft: LISTING_CARD_PADDING.left,
-  };
-
   const state = resolveInteractionState({
     isAvailable: true,
     isSelected,
     isPressed: !disableHover && localPressed,
     isHovered: isHovered || (!disableHover && localHover),
   });
-  const colors = state === 'available' ? CARD_COLORS.default : CARD_COLORS[state];
-  const cardStyle: CSSProperties = {
-    ...paddingStyle,
-    backgroundColor: colors.bg,
-    borderColor: colors.border,
-  };
-
-  const locationLabel = listing.rowNumber === null
-    ? `Section ${listing.sectionLabel}`
-    : `Section ${listing.sectionLabel}, Row ${listing.rowNumber}`;
+  const colors = CARD_COLORS[state] ?? CARD_COLORS.available!;
 
   // Desktop reveals only after the pointer has settled on this card (revealDwelled) —
   // never from the isHovered prop, which also goes true from map hover and mobile pole
@@ -127,14 +118,19 @@ function ListingCardInner({
   const showCompareButton = compareEnabled && (disableHover ? isRevealed : revealDwelled);
   const isAtCapacity = isComparisonFull && !isCompared;
 
-  // The reveal must stay height-neutral: the virtualizer measures every row with a
-  // ResizeObserver, so a height change here re-measures and shifts every row below.
-  const contentShift: CSSProperties = compareEnabled
-    ? {
-      transform: showCompareButton ? `translateX(${COMPARE_BUTTON_WIDTH}px)` : 'translateX(0)',
-      transition: 'transform 180ms cubic-bezier(0.215, 0.61, 0.355, 1)',
-    }
-    : {};
+  const rowStyle: CSSProperties = {
+    backgroundColor: colors.bg,
+    // Without an accent bar the row still needs a left edge to close it.
+    borderLeft: accentColor ? `6px solid ${accentColor}` : `1px solid ${colors.border}`,
+    // The lanes slide right to make room for the compare button. Padding is inside
+    // the border box, so the zone accent bar is never covered, and the row's fixed
+    // h-20 means the virtualizer (which measures every row) never sees a change.
+    ...(compareEnabled ? { paddingLeft: showCompareButton ? COMPARE_BUTTON_WIDTH : 0 } : {}),
+  };
+  const edgeStyle: CSSProperties = { borderColor: colors.border };
+
+  // The row lives on the meta line now, so the title names the section only.
+  const locationLabel = `Section ${listing.sectionLabel}`;
 
   return (
     <div
@@ -150,8 +146,12 @@ function ListingCardInner({
       onTouchMove={compareEnabled ? longPress.onTouchMove : undefined}
       onTouchEnd={compareEnabled ? longPress.onTouchEnd : undefined}
       onTouchCancel={compareEnabled ? longPress.onTouchCancel : undefined}
-      className={cardClass}
-      style={cardStyle}
+      className={`relative flex h-20 cursor-pointer rounded-sm ${
+        compareEnabled
+          ? 'overflow-hidden select-none [-webkit-touch-callout:none] transition-[background-color,padding-left] duration-[180ms] ease-out'
+          : 'transition-colors'
+      }`}
+      style={rowStyle}
     >
       {compareEnabled && onToggleCompare && (
         <button
@@ -163,7 +163,7 @@ function ListingCardInner({
           aria-label={`${isCompared ? 'Remove' : 'Add'} ${locationLabel} ${isCompared ? 'from' : 'to'} comparison`}
           title={isAtCapacity ? `You can compare up to ${MAX_COMPARISON} listings` : undefined}
           onClick={(e) => {
-            e.stopPropagation(); // the root div's onClick opens the detail page
+            e.stopPropagation(); // the row's onClick opens the detail page
             onToggleCompare(listing.listingId);
           }}
           className={`absolute inset-y-0 left-0 flex items-center justify-center text-white transition-transform duration-[180ms] ease-out ${
@@ -181,51 +181,42 @@ function ListingCardInner({
         </button>
       )}
 
-      {/* Left side: Image + Section, Row, Tickets, Perks */}
-      <div className="flex items-center gap-4 min-w-0" style={contentShift}>
+      {/* Seat view — a fixed lane so the text block starts on the same line in every row */}
+      <div className="h-full w-[100px] shrink-0 border-y" style={edgeStyle}>
         <img
           src={listing.seatViewUrl}
           alt={`View from Section ${listing.sectionLabel}`}
-          className="w-18 h-18 rounded-sm object-cover flex-shrink-0"
+          className="h-full w-full object-cover"
         />
-        <div className="flex flex-col gap-0.5 min-w-0">
-          <span className="text-sm font-medium text-gray-900">
-            {locationLabel}
-          </span>
-          <span className="text-sm text-gray-500">
-            {listing.quantityAvailable} {listing.quantityAvailable === 1 ? 'ticket' : 'tickets'}
-          </span>
-          {(listing.dealScore >= 6 || listing.perks.length > 0) && (
-            <div className="flex flex-wrap gap-1 mt-2">
-              {listing.dealScore >= 6 && (
-                <span
-                  className="text-[12px] leading-tight px-1.5 py-0.5 rounded font-bold"
-                  style={{ backgroundColor: 'oklch(92% 0.07 145)', color: 'oklch(35% 0.12 145)' }}
-                >
-                  {listing.dealScore.toFixed(1)}
-                </span>
-              )}
-              {listing.perks.map((perk) => (
-                <span
-                  key={perk}
-                  className="text-[12px] leading-tight px-1.5 py-0.5 rounded"
-                  style={{ backgroundColor: 'oklch(95% 0.008 320)', color: 'oklch(48% 0.015 320)' }}
-                >
-                  {PERK_LABELS[perk]}
-                </span>
-              ))}
-            </div>
+      </div>
+
+      <div className="flex min-w-0 grow items-center overflow-hidden border-y" style={edgeStyle}>
+        {/* Fixed three-line block: the title lane stays put whether or not the
+            green line is there, which a centered variable-height block breaks. */}
+        <div className="flex h-[54px] min-w-0 flex-col pl-2">
+          <p className="truncate text-small font-medium text-ink">{locationLabel}</p>
+          <MetaLine
+            parts={[
+              listing.rowNumber === null ? null : { text: `Row ${listing.rowNumber}`, bold: true },
+              {
+                text: `${listing.quantityAvailable} ${listing.quantityAvailable === 1 ? 'ticket' : 'tickets'}`,
+              },
+              ...listing.perks.map((perk) => ({ text: PERK_LABELS[perk] })),
+            ]}
+          />
+          {isLowestInSection && (
+            <p className="truncate text-caption font-medium text-[#008442]">
+              Lowest Price in Section
+            </p>
           )}
         </div>
       </div>
 
-      {/* Right side: Price */}
-      <div className="flex shrink-0 flex-col items-end">
-        <div className="text-xl font-bold text-gray-900">
-          {formatPrice(listing.price)} <span className="text-sm font-normal text-gray-500">ea.</span>
-        </div>
-        <span className="text-small font-normal text-ink-secondary">Fees Incl.</span>
-      </div>
+      <PriceStack
+        price={formatPrice(listing.price)}
+        dealScore={listing.dealScore}
+        borderColor={colors.border}
+      />
     </div>
   );
 }
