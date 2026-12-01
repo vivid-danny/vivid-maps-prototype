@@ -66,7 +66,7 @@ export function ZoneTicketDetail({
           </div>
         )}
 
-        <TicketDetailEventInfo eventInfo={eventInfo} />
+        <TicketDetailEventInfo eventInfo={eventInfo} divider={isMobile} />
 
         {!hasSection && (
           <div className="p-6 border-t border-gray-100">

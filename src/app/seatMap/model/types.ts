@@ -4,6 +4,9 @@ export type LayoutMode = 'desktop' | 'mobile';
 
 export type ViewMode = 'listings' | 'detail';
 
+/** Listings sort order. Desktop exposes it in the panel header, mobile in the filter sheet. */
+export type SortBy = 'price' | 'dealScore';
+
 export type DeliveryMethod = 'mobile_transfer' | 'instant_download';
 
 export interface DeliveryInfo {

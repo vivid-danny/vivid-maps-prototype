@@ -85,6 +85,8 @@ interface MapLibreVenueProps {
   onMapReady?: (map: MaplibreMap) => void;
   filteredListingsBySection?: Map<string, Listing[]>;
   filteredPinsBySection?: Map<string, PinData[]>;
+  /** Listings in the comparison tray — see useMapPins. */
+  comparedListingIds: string[];
 }
 
 type Visibility = 'visible' | 'none';
@@ -127,6 +129,7 @@ export function MapLibreVenue({
   onMapReady,
   filteredListingsBySection,
   filteredPinsBySection,
+  comparedListingIds,
 }: MapLibreVenueProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -270,6 +273,7 @@ export function MapLibreVenue({
     seatColors,
     isMobile,
     pinDensity,
+    comparedListingIds,
     onSelect,
     visualSeatIdsByListingId: visualSeatAssignments.visualSeatIdsByListingId,
     visualRowIdByListingId: visualSeatAssignments.visualRowIdByListingId,

@@ -44,7 +44,10 @@ export function getToggledSelection(previous: SelectionState, next: SelectionSta
       && previous.seatIds.length === next.seatIds.length
       && previous.seatIds.every((id) => next.seatIds.includes(id));
   } else if (isClickingRow) {
-    shouldDeselect = previous.rowId === next.rowId;
+    // rowId is only unique within a section (rows.geojson stores rowId "1", "2", ... per
+    // section), so the section has to match too — otherwise clicking the same row number in
+    // a different section would deselect instead of replacing the selection.
+    shouldDeselect = previous.sectionId === next.sectionId && previous.rowId === next.rowId;
   } else if (isClickingSection) {
     // Only deselect if previous was also a section-level selection on the same section.
     // If previous had a row/seat selected, clicking the section is a level change (e.g.

@@ -120,6 +120,28 @@ export function splitSeatModePins<T extends ResolvedPin>(
   return [...declutteredBackgroundPins, ...activeSectionPins];
 }
 
+/**
+ * Re-admits compared listings that the declutter pass dropped. A listing the buyer put in
+ * the comparison tray is, by definition, one they are looking for on the map — it must not
+ * lose its pin to a neighbour with a better deal score.
+ *
+ * Returns `kept` unchanged when nothing is compared, so the common path allocates nothing.
+ */
+export function keepComparedPins<T extends ResolvedPin>(
+  kept: T[],
+  allCandidates: T[],
+  comparedListingIds: ReadonlySet<string>,
+): T[] {
+  if (comparedListingIds.size === 0) return kept;
+  const present = new Set(kept.map((candidate) => candidate.pin.listing.listingId));
+  const missing = allCandidates.filter(
+    (candidate) =>
+      comparedListingIds.has(candidate.pin.listing.listingId)
+      && !present.has(candidate.pin.listing.listingId),
+  );
+  return missing.length === 0 ? kept : [...kept, ...missing];
+}
+
 export type PinVisualState = 'default' | 'hover' | 'selected' | 'hidden';
 
 export interface PinVisibilityContext {

@@ -1,17 +1,21 @@
+import { Smartphone, Download } from 'lucide-react';
 import type { DeliveryInfo } from '../../seatMap/model/types';
+import { DetailRow, DetailSection } from './DetailPrimitives';
 
 interface TicketDetailDeliveryProps {
   delivery: DeliveryInfo;
 }
 
 export function TicketDetailDelivery({ delivery }: TicketDetailDeliveryProps) {
+  const Icon = delivery.method === 'instant_download' ? Download : Smartphone;
+
   return (
-    <div className="p-6 border-t border-gray-100">
-      <h4 className="text-[11px] font-medium text-gray-400 uppercase tracking-wider mb-2">
-        Delivery
-      </h4>
-      <p className="text-sm font-medium text-gray-900">{delivery.label}</p>
-      <p className="text-xs text-gray-500 mt-0.5">{delivery.description}</p>
-    </div>
+    <DetailSection label="Delivery">
+      <DetailRow
+        icon={<Icon className="h-[22px] w-[22px]" strokeWidth={1.75} />}
+        title={delivery.label}
+        description={delivery.description}
+      />
+    </DetailSection>
   );
 }

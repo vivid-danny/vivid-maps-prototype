@@ -126,3 +126,31 @@ describe('muted pins', () => {
     expect(hidden.has('cheap')).toBe(false);
   });
 });
+
+describe('computeCollisionHiddenPins — compared pins', () => {
+  it('never hides a compared pin, even when it loses on score and price', () => {
+    const pins = [
+      pin({ id: 'strong', screenX: 0, screenY: 0, dealScore: 9, price: 50 }),
+      pin({ id: 'compared', screenX: 10, screenY: 10, dealScore: 1, price: 900, isCompared: true }),
+    ];
+    expect(computeCollisionHiddenPins(pins, 60)).toEqual(new Set(['strong']));
+  });
+
+  it('ranks compared below selected and hovered but above deal score', () => {
+    const pins = [
+      pin({ id: 'hovered', screenX: 0, screenY: 0, dealScore: 1, isHovered: true }),
+      pin({ id: 'compared', screenX: 8, screenY: 0, dealScore: 2, isCompared: true }),
+      pin({ id: 'best-deal', screenX: 16, screenY: 0, dealScore: 10 }),
+    ];
+    // hovered and compared are both exempt; the plain high-score pin is the one crowded out
+    expect(computeCollisionHiddenPins(pins, 60)).toEqual(new Set(['best-deal']));
+  });
+
+  it('leaves non-compared pins subject to the usual rules', () => {
+    const pins = [
+      pin({ id: 'a', screenX: 0, screenY: 0, dealScore: 8 }),
+      pin({ id: 'b', screenX: 10, screenY: 0, dealScore: 3 }),
+    ];
+    expect(computeCollisionHiddenPins(pins, 60)).toEqual(new Set(['b']));
+  });
+});

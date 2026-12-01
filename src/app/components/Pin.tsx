@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import type { CSSProperties } from 'react';
+import { Columns3 } from 'lucide-react';
 import type { InteractionState } from '../seatMap/behavior/visualState';
 import { resolveInteractionState } from '../seatMap/behavior/visualState';
 
@@ -15,6 +16,8 @@ interface PinProps {
   pressedColor?: string;
   defaultColor?: string;
   dealScore?: number;
+  /** In the comparison tray — the pill carries the compare glyph beside the price. */
+  isCompared?: boolean;
   seatViewUrl?: string;
   sectionLabel?: string;
   rowNumber?: number;
@@ -26,6 +29,14 @@ interface PinProps {
   // Default false — SVG renderer relies on pointer-events: none so clicks fall through to sections.
   interactive?: boolean;
 }
+
+/**
+ * Vivid pink, the brand primary. A compared listing's pin wears it in its default state
+ * so the seats the buyer is weighing read as theirs at a glance; hover, pressed and
+ * selected keep their usual treatment so the interaction states still mean what they
+ * mean everywhere else.
+ */
+const COMPARED_PIN_COLOR = '#CE3197';
 
 interface PinAppearance {
   backgroundColor: string;
@@ -45,8 +56,9 @@ function resolvePinAppearance(params: {
   selectedColor: string;
   seatViewUrl?: string;
   useTransition?: boolean;
+  isCompared?: boolean;
 }): PinAppearance {
-  const { pinState, defaultColor, hoverColor, pressedColor, selectedColor, seatViewUrl, useTransition } = params;
+  const { pinState, defaultColor, hoverColor, pressedColor, selectedColor, seatViewUrl, useTransition, isCompared } = params;
 
   switch (pinState) {
     case 'selected':
@@ -80,7 +92,7 @@ function resolvePinAppearance(params: {
       };
     default:
       return {
-        backgroundColor: defaultColor,
+        backgroundColor: isCompared ? COMPARED_PIN_COLOR : defaultColor,
         textColor: '#FFFFFF',
         pinMultiplier: 1.25,
         zIndex: 10,
@@ -90,7 +102,7 @@ function resolvePinAppearance(params: {
   }
 }
 
-export const Pin = memo(function Pin({ price, x, y, isSelected, selectedColor = '#FFFFFF', isHovered, hoverColor = '#310C24', isPressed, pressedColor = '#FFFFFF', defaultColor = '#1a1a2e', dealScore, seatViewUrl, sectionLabel, rowNumber, useTransition, interactive }: PinProps) {
+export const Pin = memo(function Pin({ price, x, y, isSelected, selectedColor = '#FFFFFF', isHovered, hoverColor = '#310C24', isPressed, pressedColor = '#FFFFFF', defaultColor = '#1a1a2e', dealScore, isCompared, seatViewUrl, sectionLabel, rowNumber, useTransition, interactive }: PinProps) {
   const displayPrice = `$${Math.round(price / 100)}`;
   const pinState = resolveInteractionState({
     isAvailable: true,
@@ -106,8 +118,10 @@ export const Pin = memo(function Pin({ price, x, y, isSelected, selectedColor = 
     selectedColor,
     seatViewUrl,
     useTransition,
+    isCompared,
   });
-  const showDealScore = dealScore !== undefined && dealScore >= 6.0;
+  // The compare glyph takes the badge slot outright — two markers in one pill is noise.
+  const showDealScore = !isCompared && dealScore !== undefined && dealScore >= 6.0;
   const seatViewLabel = rowNumber === undefined
     ? `Section ${sectionLabel}`
     : `Section ${sectionLabel}, Row ${rowNumber}`;
@@ -147,6 +161,7 @@ export const Pin = memo(function Pin({ price, x, y, isSelected, selectedColor = 
           transition: useTransition ? 'background-color 200ms ease, color 200ms ease' : undefined,
         }}
       >
+        {isCompared && <Columns3 className="h-2.5 w-2.5 shrink-0" />}
         {showDealScore && (
           <span
             className="rounded-[2px] px-0.5 py-0.25 text-[8px] font-medium"

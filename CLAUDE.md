@@ -55,7 +55,14 @@ Important MapLibre files:
 
 - Do not document row/seat unavailable state as `feature-state` driven.
 - Do not document row muting as `parentMuted` feature-state driven.
-- The current hover-intent hook is effectively immediate (`0ms`), not a 100ms or 200ms delay.
+- The hover-intent hook defaults to `0ms` — effectively immediate — for map and listings-panel
+  hover, not a 100ms or 200ms delay. It still accepts a per-caller `delayMs` override, but no
+  current caller passes one.
+- There is one comparison flow, not two. Listings are added from the ticket detail page's
+  Compare chip; the tray reopens from the compare button in the filter row. The second
+  interaction model (add from the listing card on hover / long-press, chips in a row under
+  the filters) was removed — do not document `comparisonModel`, `compareEnabled`, or
+  `ComparisonRow`.
 
 ## Adding A Venue
 

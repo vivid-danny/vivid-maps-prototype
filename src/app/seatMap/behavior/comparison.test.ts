@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import type { Listing } from '../model/types';
+import {
+  getPriceStats,
+  MAX_COMPARISON,
+  reconcileComparison,
+  removeFromComparison,
+  resolveComparedListings,
+  toggleComparison,
+} from './comparison';
+
+function createListing(listingId: string, price = 10000): Listing {
+  return {
+    listingId,
+    sectionId: '214',
+    sectionLabel: '214',
+    rowId: null,
+    rowNumber: null,
+    seatIds: [],
+    price,
+    seatViewUrl: 'seat-view.png',
+    perks: [],
+    dealScore: 5.5,
+    quantityAvailable: 2,
+    feePerTicket: 1000,
+    delivery: {
+      method: 'mobile_transfer',
+      label: 'Mobile Transfer',
+      description: 'Transferred to your phone',
+    },
+  };
+}
+
+/** A comparison holding the maximum number of listings. */
+function atCapacity(): string[] {
+  return Array.from({ length: MAX_COMPARISON }, (_, i) => `id-${i}`);
+}
+
+describe('toggleComparison', () => {
+  it('adds a listing that is not yet compared', () => {
+    expect(toggleComparison([], 'a')).toEqual(['a']);
+  });
+
+  it('removes a listing that is already compared', () => {
+    expect(toggleComparison(['a', 'b'], 'a')).toEqual(['b']);
+  });
+
+  it('preserves insertion order when adding', () => {
+    const ids = ['c', 'a', 'b'].reduce(toggleComparison, [] as string[]);
+    expect(ids).toEqual(['c', 'a', 'b']);
+  });
+
+  it(`refuses to add past ${MAX_COMPARISON} listings`, () => {
+    const full = atCapacity();
+    expect(toggleComparison(full, 'overflow')).toBe(full);
+  });
+
+  it('still allows removal when at capacity', () => {
+    const full = atCapacity();
+    const removed = toggleComparison(full, full[1]!);
+    expect(removed).toEqual(full.filter((id) => id !== full[1]));
+  });
+});
+
+describe('removeFromComparison', () => {
+  it('removes the listing', () => {
+    expect(removeFromComparison(['a', 'b'], 'b')).toEqual(['a']);
+  });
+
+  it('returns the same reference when the id is absent', () => {
+    const ids = ['a'];
+    expect(removeFromComparison(ids, 'z')).toBe(ids);
+  });
+});
+
+describe('reconcileComparison', () => {
+  it('drops ids that are no longer in the listing set', () => {
+    const listings = [createListing('a'), createListing('c')];
+    expect(reconcileComparison(['a', 'b', 'c'], listings)).toEqual(['a', 'c']);
+  });
+
+  it('returns the same reference when every id is still present', () => {
+    const ids = ['a', 'b'];
+    const listings = [createListing('a'), createListing('b')];
+    expect(reconcileComparison(ids, listings)).toBe(ids);
+  });
+
+  it('returns the same reference for an empty comparison', () => {
+    const ids: string[] = [];
+    expect(reconcileComparison(ids, [createListing('a')])).toBe(ids);
+  });
+});
+
+describe('resolveComparedListings', () => {
+  it('resolves ids to listings in the order they were added', () => {
+    const listings = [createListing('a'), createListing('b'), createListing('c')];
+    const resolved = resolveComparedListings(['c', 'a'], listings);
+    expect(resolved.map((l) => l.listingId)).toEqual(['c', 'a']);
+  });
+
+  it('skips ids with no matching listing', () => {
+    const resolved = resolveComparedListings(['a', 'missing'], [createListing('a')]);
+    expect(resolved.map((l) => l.listingId)).toEqual(['a']);
+  });
+});
+
+describe('getPriceStats', () => {
+  it('returns null for an empty set', () => {
+    expect(getPriceStats([])).toBeNull();
+  });
+
+  it('reports the single price as both lowest and average', () => {
+    expect(getPriceStats([createListing('a', 7250)])).toEqual({ lowest: 7250, average: 7250 });
+  });
+
+  it('reports the minimum and the mean across the set', () => {
+    const listings = [
+      createListing('a', 12000),
+      createListing('b', 2800),
+      createListing('c', 5600),
+    ];
+    expect(getPriceStats(listings)).toEqual({ lowest: 2800, average: 6800 });
+  });
+
+  it('rounds a fractional mean to the nearest cent', () => {
+    const listings = [createListing('a', 100), createListing('b', 101)];
+    expect(getPriceStats(listings)?.average).toBe(101);
+  });
+});

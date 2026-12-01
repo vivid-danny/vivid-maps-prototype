@@ -53,8 +53,10 @@ export function useSeatMapConfig({ initialConfig, resetConfig: resetConfigValue 
       stored.theme = 'branded';
     }
 
-    // Migration: listing card size is now fixed to the standard spec
+    // Migration: listing card size is now fixed to the standard spec, and the
+    // comparison interaction-model toggle is gone (model B was retired).
     delete (stored as Record<string, unknown>).listingCardSize;
+    delete (stored as Record<string, unknown>).comparisonModel;
 
     // Migration: flat overlay fields → nested overlays object
     if (!stored.overlays || typeof stored.overlays !== 'object') {
