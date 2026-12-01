@@ -4,7 +4,8 @@ import type { Root } from 'react-dom/client';
 import { Marker } from 'maplibre-gl';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { Pin } from '../../components/Pin';
-import { buildSectionSelection, buildRowSelection, buildListingSelection } from '../behavior/rules';
+import { createPinClickHandler, getVisualRowId, getVisualSeatIds } from './pinClick';
+import type { PinRenderData } from './pinClick';
 import {
   declutterPins,
   getBestDealListingWithMinScoreFallback,
@@ -42,16 +43,6 @@ interface UseMapPinsOptions {
   visualRowNumberByListingId: Map<string, number | null>;
 }
 
-interface PinRenderData {
-  listingId: string;
-  lngLat: [number, number];
-  sectionId: string;
-  listing: Listing;
-  isHovered: boolean;
-  isSelected: boolean;
-  isCompared: boolean;
-}
-
 interface MarkerEntry {
   marker: Marker;
   root: Root;
@@ -71,14 +62,6 @@ interface ResolvePinLngLatParams {
   seatCoords: Map<string, [number, number]>;
   visualSeatIdsByListingId: Map<string, string[]>;
   visualRowIdByListingId: Map<string, string | null>;
-}
-
-function getVisualSeatIds(listing: Listing, visualSeatIdsByListingId: Map<string, string[]>): string[] {
-  return visualSeatIdsByListingId.get(listing.listingId) ?? listing.seatIds;
-}
-
-function getVisualRowId(listing: Listing, visualRowIdByListingId: Map<string, string | null>): string | null {
-  return visualRowIdByListingId.get(listing.listingId) ?? listing.rowId;
 }
 
 function getVisualRowNumber(listing: Listing, visualRowNumberByListingId: Map<string, number | null>): number | null {
@@ -154,28 +137,6 @@ function markerZIndex(isHovered: boolean, isSelected: boolean): string {
   return isHovered ? '30' : isSelected ? '20' : '10';
 }
 
-function buildPinSelection(
-  pin: PinRenderData,
-  mode: DisplayMode,
-  visualSeatIdsByListingId: Map<string, string[]>,
-  visualRowIdByListingId: Map<string, string | null>,
-): SelectionState {
-  const rowId = getVisualRowId(pin.listing, visualRowIdByListingId);
-  const seatIds = getVisualSeatIds(pin.listing, visualSeatIdsByListingId);
-  switch (mode) {
-    case 'sections':
-      return buildSectionSelection(pin.sectionId);
-    case 'rows':
-      return rowId
-        ? buildRowSelection(pin.sectionId, rowId)
-        : buildSectionSelection(pin.sectionId);
-    case 'seats':
-      return buildListingSelection(
-        pin.sectionId, pin.listing.listingId, seatIds, rowId,
-      );
-  }
-}
-
 function createMarkerEl({
   interactive,
   onClick,
@@ -205,11 +166,8 @@ function upsertHoverPinMarker({
   interactive,
   showSeatView = true,
   animate = false,
-  onSelect,
-  displayMode,
+  onClick,
   seatColors,
-  visualSeatIdsByListingId,
-  visualRowIdByListingId,
 }: {
   current: Map<string, MarkerEntry>;
   map: MapLibreMap;
@@ -217,11 +175,9 @@ function upsertHoverPinMarker({
   interactive: boolean;
   showSeatView?: boolean;
   animate?: boolean;
-  onSelect: (selection: SelectionState) => void;
-  displayMode: DisplayMode;
+  /** Stable, late-binding handler from createPinClickHandler — see the reuse note below. */
+  onClick: (e: MouseEvent) => void;
   seatColors: SeatColors;
-  visualSeatIdsByListingId: Map<string, string[]>;
-  visualRowIdByListingId: Map<string, string | null>;
 }) {
   const existing = current.get(HOVER_PIN_ID);
   if (existing && existing.interactive !== interactive) {
@@ -256,13 +212,9 @@ function upsertHoverPinMarker({
     return;
   }
 
-  const { wrapper, inner } = createMarkerEl({
-    interactive,
-    onClick: (e) => {
-      e.stopPropagation();
-      onSelect(buildPinSelection(pinData, displayMode, visualSeatIdsByListingId, visualRowIdByListingId));
-    },
-  });
+  // The reuse branch above never re-attaches this listener, so it must not close over
+  // pinData — createPinClickHandler reads the current hover pin at click time instead.
+  const { wrapper, inner } = createMarkerEl({ interactive, onClick });
   if (animate) {
     inner.style.animation = POLE_ENTER_ANIMATION;
   }
@@ -374,8 +326,27 @@ export function useMapPins({
   seatColorsRef.current = seatColors;
   const displayModeRef = useRef(displayMode);
   displayModeRef.current = displayMode;
+  const visualSeatIdsByListingIdRef = useRef(visualSeatIdsByListingId);
+  visualSeatIdsByListingIdRef.current = visualSeatIdsByListingId;
+  const visualRowIdByListingIdRef = useRef(visualRowIdByListingId);
+  visualRowIdByListingIdRef.current = visualRowIdByListingId;
   const pinDataRef = useRef(new Map<string, PinRenderData>());
   const collisionHiddenRef = useRef<Set<string>>(new Set());
+
+  /** Shared getters for every marker click handler, so none of them capture stale values. */
+  const pinClickDeps = useRef({
+    getDisplayMode: () => displayModeRef.current,
+    getOnSelect: () => onSelectRef.current,
+    getVisualSeatIdsByListingId: () => visualSeatIdsByListingIdRef.current,
+    getVisualRowIdByListingId: () => visualRowIdByListingIdRef.current,
+  }).current;
+
+  // One stable handler for the hover pin's marker, which is created once and then reused
+  // for every later hover — it resolves the current hover pin at click time.
+  const hoverPinClick = useRef(createPinClickHandler({
+    getPin: () => pinDataRef.current.get(HOVER_PIN_ID),
+    ...pinClickDeps,
+  })).current;
 
   const comparedIdSet = useMemo(() => new Set(comparedListingIds), [comparedListingIds]);
   const comparedIdSetRef = useRef(comparedIdSet);
@@ -587,17 +558,10 @@ export function useMapPins({
         const pinId = pin.listingId;
         const { wrapper, inner } = createMarkerEl({
           interactive: true,
-          onClick: (e) => {
-            e.stopPropagation();
-            const data = pinDataRef.current.get(pinId);
-            if (!data) return;
-            onSelectRef.current(buildPinSelection(
-              data,
-              displayModeRef.current,
-              visualSeatIdsByListingId,
-              visualRowIdByListingId,
-            ));
-          },
+          onClick: createPinClickHandler({
+            getPin: () => pinDataRef.current.get(pinId),
+            ...pinClickDeps,
+          }),
         });
         const root = createRoot(inner);
         renderPin({
@@ -704,11 +668,8 @@ export function useMapPins({
               interactive: !poleHover,
               showSeatView: !poleHover,
               animate: poleHover,
-              onSelect: onSelectRef.current,
-              displayMode: displayModeRef.current,
+              onClick: hoverPinClick,
               seatColors: seatColorsRef.current,
-              visualSeatIdsByListingId,
-              visualRowIdByListingId,
             });
             return;
           }
@@ -742,11 +703,8 @@ export function useMapPins({
             interactive: false,
             showSeatView: !poleHover,
             animate: poleHover,
-            onSelect: onSelectRef.current,
-            displayMode: displayModeRef.current,
+            onClick: hoverPinClick,
             seatColors: seatColorsRef.current,
-            visualSeatIdsByListingId,
-            visualRowIdByListingId,
           });
           return;
         }
@@ -783,11 +741,8 @@ export function useMapPins({
               interactive: !poleHover,
               showSeatView: !poleHover,
               animate: poleHover,
-              onSelect: onSelectRef.current,
-              displayMode: displayModeRef.current,
+              onClick: hoverPinClick,
               seatColors: seatColorsRef.current,
-              visualSeatIdsByListingId,
-              visualRowIdByListingId,
             });
             return;
           }
@@ -821,11 +776,8 @@ export function useMapPins({
             interactive: false,
             showSeatView: !poleHover,
             animate: poleHover,
-            onSelect: onSelectRef.current,
-            displayMode: displayModeRef.current,
+            onClick: hoverPinClick,
             seatColors: seatColorsRef.current,
-            visualSeatIdsByListingId,
-            visualRowIdByListingId,
           });
           return;
         }
@@ -860,11 +812,8 @@ export function useMapPins({
             interactive: !poleHover,
             showSeatView: !poleHover,
             animate: poleHover,
-            onSelect: onSelectRef.current,
-            displayMode: displayModeRef.current,
+            onClick: hoverPinClick,
             seatColors: seatColorsRef.current,
-            visualSeatIdsByListingId,
-            visualRowIdByListingId,
           });
           return;
         }
