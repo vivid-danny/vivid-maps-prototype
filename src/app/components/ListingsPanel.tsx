@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import type { Listing, SelectionState, HoverState } from '../seatMap/model/types';
+import type { Listing, SelectionState, HoverState, SortBy } from '../seatMap/model/types';
 import { ListingCard } from './ListingCard';
 import { usePolePosition } from './usePolePosition';
 
@@ -11,6 +11,11 @@ interface ListingsPanelProps {
   zoneColorBySectionId: Map<string, string>;
   selection: SelectionState;
   hoverState: HoverState;
+  /** Sort order. Owned by SeatMapRoot so the mobile filter sheet can drive it too. */
+  sortBy: SortBy;
+  onSortByChange: (sortBy: SortBy) => void;
+  /** Mobile hides the count + sort row — the sheet owns sort and the list needs the height. */
+  showHeader?: boolean;
   onSelectListing: (listing: Listing) => void;
   onHoverListing: (listing: Listing | null) => void;
   disableHover?: boolean;
@@ -28,6 +33,9 @@ export function ListingsPanel({
   zoneColorBySectionId,
   selection,
   hoverState,
+  sortBy,
+  onSortByChange,
+  showHeader = true,
   onSelectListing,
   onHoverListing,
   disableHover,
@@ -38,7 +46,6 @@ export function ListingsPanel({
   onToggleCompare,
 }: ListingsPanelProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [sortBy, setSortBy] = useState<'price' | 'dealScore'>('price');
   const [containerMounted, setContainerMounted] = useState(false);
   // Mobile long-press reveal — one card at a time. Local on purpose: keeps
   // SeatMapRoot and its whole subtree out of the re-render.
@@ -127,6 +134,7 @@ export function ListingsPanel({
   return (
     <div className={`flex flex-col min-h-0 bg-white ${className}`}>
       {/* Header — Figma listings header: 24px row, Small/Bold count + borderless sort */}
+      {showHeader && (
       <div className="flex h-6 shrink-0 items-center gap-2 bg-white mb-4">
         <h2 className="min-w-0 flex-1 truncate text-small font-bold text-ink">
           {sortedListings.length} {sortedListings.length === 1 ? 'Listing' : 'Listings'}
@@ -150,7 +158,7 @@ export function ListingsPanel({
           <select
             aria-label="Sort listings"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'price' | 'dealScore')}
+            onChange={(e) => onSortByChange(e.target.value as SortBy)}
             className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           >
             <option value="price">Lowest Price</option>
@@ -158,6 +166,7 @@ export function ListingsPanel({
           </select>
         </div>
       </div>
+      )}
 
       {/* Scrollable virtualized list */}
       <div

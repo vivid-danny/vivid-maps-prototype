@@ -1,25 +1,13 @@
+import { BadgeCheck } from 'lucide-react';
 import type { Listing } from '../../seatMap/model/types';
 import { parseSeatFeatureId } from '../../seatMap/model/ids';
 import { formatPrice } from '../../seatMap/behavior/utils';
+import { DealScorePill } from '../listingRow/DealScorePill';
 
 interface TicketDetailInfoProps {
   listing: Listing;
-}
-
-function DealScoreBadge({ score }: { score: number }) {
-  let label = 'Good';
-  if (score >= 9) label = 'Excellent';
-  else if (score >= 8) label = 'Great';
-  else if (score >= 7) label = 'Good';
-
-  return (
-    <span
-      className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded"
-      style={{ backgroundColor: 'oklch(92% 0.07 145)', color: 'oklch(35% 0.12 145)' }}
-    >
-      {score.toFixed(1)} {label}
-    </span>
-  );
+  /** Returns to the list with this listing's section selected. */
+  onSeeAllInSection?: () => void;
 }
 
 function formatSeatNumbers(seatIds: string[]): string | null {
@@ -42,36 +30,61 @@ function formatSeatNumbers(seatIds: string[]): string | null {
   return `Seats ${seatNumbers.join(', ')}`;
 }
 
-export function TicketDetailInfo({ listing }: TicketDetailInfoProps) {
-  const formattedSeatNumbers = formatSeatNumbers(listing.seatIds);
-  const ticketSummary = [
+/**
+ * The block under the photo: deal pill, section name, row line, section link and
+ * the price column. Production reserves the left of the pill row for a pink
+ * scarcity badge; the prototype has no scarcity data, so that slot stays empty.
+ */
+export function TicketDetailInfo({ listing, onSeeAllInSection }: TicketDetailInfoProps) {
+  const formattedSeatNumbers = listing.isUnmapped ? null : formatSeatNumbers(listing.seatIds);
+  const rowParts = [
+    listing.rowNumber === null ? null : `Row ${listing.rowNumber}`,
     `${listing.quantityAvailable} ${listing.quantityAvailable === 1 ? 'ticket' : 'tickets'}`,
-    listing.isUnmapped ? null : formattedSeatNumbers,
-  ].filter(Boolean).join(', ');
-  const locationLabel = listing.rowNumber === null
-    ? `Section ${listing.sectionLabel}`
-    : `Section ${listing.sectionLabel}, Row ${listing.rowNumber}`;
+    formattedSeatNumbers,
+  ].filter((part): part is string => part !== null);
+  const isSuperSeller = listing.perks.includes('super_seller');
 
   return (
-    <div className="p-6 space-y-2">
-      <div className="flex items-start justify-between">
-        <div>
-          <h3 className="text-base font-bold text-gray-900">
-            {locationLabel}
-          </h3>
-          <p className="text-sm text-gray-500">
-            {ticketSummary}
-          </p>
-        </div>
-        <div className="text-right">
-          <span className="text-xl font-bold text-gray-900">{formatPrice(listing.price)}</span>
-          <span className="text-xs text-gray-500 ml-1">ea.</span>
-          <p className="text-xs text-gray-400">Fees Incl.</p>
-        </div>
+    <div className="flex flex-col gap-1 px-4 pt-4">
+      <div className="flex min-h-[18px] items-start justify-between gap-2">
+        <span />
+        <DealScorePill score={listing.dealScore} />
       </div>
 
-      {listing.dealScore >= 5 && <DealScoreBadge score={listing.dealScore} />}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-[18px] font-bold leading-[22.5px] text-ink">
+            Section {listing.sectionLabel}
+          </h3>
+          <p className="flex flex-wrap items-center gap-x-1 text-body font-normal leading-5 text-ink">
+            <span>{rowParts.join(' | ')}</span>
+            {isSuperSeller && (
+              <span className="flex items-center gap-1">
+                <span aria-hidden className="text-[#A0A2B3]">|</span>
+                <BadgeCheck aria-hidden className="h-5 w-5 shrink-0 text-[#13BDC3]" />
+                Super Seller
+              </span>
+            )}
+          </p>
+          {onSeeAllInSection && (
+            <button
+              type="button"
+              onClick={onSeeAllInSection}
+              className="mt-1 cursor-pointer text-left text-small font-normal text-[#CE3197] hover:underline"
+            >
+              See all tickets in this section
+            </button>
+          )}
+        </div>
 
+        <div className="shrink-0 text-right">
+          <p className="text-caption font-normal text-ink-secondary">Fees Incl.</p>
+          <p className="text-[20px] font-bold leading-[25px] text-ink">
+            {formatPrice(listing.price)}
+            <span className="text-caption font-normal text-ink-muted"> ea</span>
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

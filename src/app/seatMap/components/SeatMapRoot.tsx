@@ -5,6 +5,7 @@ import { ListingsPanel } from '../../components/ListingsPanel';
 import { SiteHeader } from '../../components/chrome/SiteHeader';
 import { EventDetails } from '../../components/chrome/EventDetails';
 import { FilterChips } from '../../components/chrome/FilterChips';
+import { FilterSheet } from '../../components/chrome/FilterSheet';
 import { Icon } from '../../components/chrome/Icon';
 import { TicketDetail } from '../../components/ticketDetail/TicketDetail';
 import { ComparisonTiles } from '../../components/comparison/ComparisonTiles';
@@ -24,11 +25,11 @@ import { useComparison } from '../state/useComparison';
 import { useLayoutMode } from '../state/useLayoutMode';
 import { PrototypeControls } from './PrototypeControls';
 import { EMPTY_SELECTION } from '../model/types';
-import type { Listing, SeatColors, SelectionState } from '../model/types';
+import type { Listing, SeatColors, SelectionState, SortBy } from '../model/types';
 
 type DetailPhase = 'closed' | 'entering' | 'open' | 'exiting';
 
-const MOBILE_MAP_HEIGHT = 190;
+const MOBILE_MAP_HEIGHT = '35dvh';
 
 const LazyMapLibreVenue = lazy(async () => {
   const mod = await import('../../components/MapLibreVenue');
@@ -58,6 +59,9 @@ export function SeatMapRoot() {
     resetConfig: defaultConfig,
   });
   const [currentScale, setCurrentScale] = useState(ROW_ZOOM_MIN - 1);
+  // Sort lives here, not in ListingsPanel: on mobile the filter sheet owns it.
+  const [sortBy, setSortBy] = useState<SortBy>('price');
+  const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
   const [displayZoom, setDisplayZoom] = useState(ROW_ZOOM_MIN - 1);
   const [controlsResetVersion, setControlsResetVersion] = useState(0);
 
@@ -95,6 +99,12 @@ export function SeatMapRoot() {
 
   const layoutMode = useLayoutMode();
   const isMobile = layoutMode === 'mobile';
+
+  // The sheet is mobile-only; resizing to desktop would otherwise leave it
+  // latched open and it would reappear on the way back.
+  useEffect(() => {
+    if (!isMobile) setIsFilterSheetOpen(false);
+  }, [isMobile]);
 
   const navigateFn = useCallback((sel: SelectionState, zoom?: number) => {
     const map = mapInstanceRef.current;
@@ -258,6 +268,16 @@ export function SeatMapRoot() {
     if (detailListingId) handleToggleCompare(detailListingId);
   }, [detailListingId, handleToggleCompare]);
 
+  // The detail's "See all tickets in this section" link: back to the list, with
+  // the whole section selected rather than the single listing.
+  const handleSeeAllInSection = useCallback(() => {
+    const sectionId = detailListing?.sectionId;
+    viewState.handleBackToListings();
+    if (sectionId) {
+      viewState.setSelection({ sectionId, rowId: null, listingId: null, seatIds: [] });
+    }
+  }, [detailListing?.sectionId, viewState]);
+
   // Jump from the comparison view into a listing's detail page.
   const handleViewFromComparison = useCallback((listing: Listing) => {
     closeComparison();
@@ -331,6 +351,8 @@ export function SeatMapRoot() {
                   zoneColorBySectionId={zoneColorBySectionId}
                   selection={panelSelection}
                   hoverState={viewState.hoverState}
+                  sortBy={sortBy}
+                  onSortByChange={setSortBy}
                   onSelectListing={viewState.handleSelectFromPanel}
                   onHoverListing={viewState.handleHoverFromPanel}
                   disableHover={isMobile}
@@ -359,6 +381,7 @@ export function SeatMapRoot() {
                         isCompared={!!detailListingId && comparison.isCompared(detailListingId)}
                         comparedCount={comparison.comparedCount}
                         isComparisonFull={comparison.isComparisonFull}
+                        onSeeAllInSection={handleSeeAllInSection}
                         onToggleCompare={handleToggleCompareFromDetail}
                         onViewComparisons={comparison.openComparison}
                       />
@@ -483,6 +506,8 @@ export function SeatMapRoot() {
                   variant="mobile"
                   quantityFilter={viewState.quantityFilter}
                   onQuantityFilterChange={viewState.setQuantityFilter}
+                  onOpenFilters={() => setIsFilterSheetOpen(true)}
+                  isFiltersOpen={isFilterSheetOpen}
                 />
                 {isCompareModelB && (
                   <ComparisonRow
@@ -499,6 +524,9 @@ export function SeatMapRoot() {
                   zoneColorBySectionId={zoneColorBySectionId}
                   selection={panelSelection}
                   hoverState={viewState.hoverState}
+                  sortBy={sortBy}
+                  onSortByChange={setSortBy}
+                  showHeader={false}
                   onSelectListing={viewState.handleSelectFromPanel}
                   onHoverListing={viewState.handleHoverFromPanel}
                   disableHover={isMobile}
@@ -533,6 +561,7 @@ export function SeatMapRoot() {
                   isCompared={!!detailListingId && comparison.isCompared(detailListingId)}
                   comparedCount={comparison.comparedCount}
                   isComparisonFull={comparison.isComparisonFull}
+                  onSeeAllInSection={handleSeeAllInSection}
                   onToggleCompare={handleToggleCompareFromDetail}
                   onViewComparisons={comparison.openComparison}
                 />
@@ -542,6 +571,17 @@ export function SeatMapRoot() {
         </div>
         </div>
       </div>
+
+      {isMobile && (
+        <FilterSheet
+          isOpen={isFilterSheetOpen}
+          sortBy={sortBy}
+          onSortByChange={setSortBy}
+          quantityFilter={viewState.quantityFilter}
+          onQuantityFilterChange={viewState.setQuantityFilter}
+          onClose={() => setIsFilterSheetOpen(false)}
+        />
+      )}
 
       <ComparisonView
         isOpen={comparison.isComparisonOpen}

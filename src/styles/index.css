@@ -39,18 +39,20 @@
   --detail-content-easing:   ease-out;
 }
 
+/* The detail is a forward navigation step: it pushes in from the right and
+   leaves back to the right. */
 @keyframes detailSlideIn {
-  0% { opacity: 0; scale: 1.1; transform: translateY(100%); }
+  0% { opacity: 0; scale: 1.1; transform: translateX(100%); }
   50% { opacity: 0; scale: 1.1; }
   51% { opacity: 0.1; }
-  100%   { opacity: 1; scale: 1; transform: translateY(0); }
+  100%   { opacity: 1; scale: 1; transform: translateX(0); }
 }
 
 @keyframes detailSlideOut {
-  0% { opacity: 1; scale: 1; transform: translateY(0);    }
+  0% { opacity: 1; scale: 1; transform: translateX(0);    }
   50% { opacity: 0; scale: 1.1; }
   51% { opacity: 0; }
-  100%   { opacity: 0; scale: 1.1; transform: translateY(100%); }
+  100%   { opacity: 0; scale: 1.1; transform: translateX(100%); }
 }
 
 @keyframes detailContentIn {
@@ -63,7 +65,7 @@
 }
 .detail-panel--open {
   opacity: 1;
-  transform: translateY(0);
+  transform: translateX(0);
 }
 .detail-panel--exiting {
   animation: detailSlideOut var(--detail-slide-duration) var(--detail-slide-easing-out) forwards;

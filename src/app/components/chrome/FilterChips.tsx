@@ -6,6 +6,9 @@ interface FilterChipsProps {
   /** Existing quantity filter — kept fully wired via the "Tickets" chip. */
   quantityFilter?: number;
   onQuantityFilterChange?: (qty: number) => void;
+  /** Mobile only: opens the "all filters" sheet, which also owns sort. */
+  onOpenFilters?: () => void;
+  isFiltersOpen?: boolean;
 }
 
 /** Figma <Select>: 32px min-height, gray/200 border, 4px radius, centered label + chevron. */
@@ -35,6 +38,8 @@ export function FilterChips({
   variant = 'desktop',
   quantityFilter,
   onQuantityFilterChange,
+  onOpenFilters,
+  isFiltersOpen = false,
 }: FilterChipsProps) {
   const qty = quantityFilter ?? 2;
   const isMobile = variant === 'mobile';
@@ -50,7 +55,9 @@ export function FilterChips({
         <button
           type="button"
           aria-label="Filters"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-line bg-white"
+          aria-expanded={isFiltersOpen}
+          onClick={onOpenFilters}
+          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded border border-line bg-white transition-colors hover:bg-surface-50"
         >
           <Icon name="filter" />
         </button>
