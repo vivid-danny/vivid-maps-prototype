@@ -1,4 +1,5 @@
 import { memo, useState, type CSSProperties } from 'react';
+import { Sparkles } from 'lucide-react';
 import type { Listing } from '../seatMap/model/types';
 import { useHoverIntent } from './useHoverIntent';
 import { formatPrice, PERK_LABELS } from '../seatMap/behavior/utils';
@@ -19,8 +20,19 @@ const CARD_COLORS: Record<string, { bg: string; border: string }> = {
   selected:  { bg: '#F6F6FB', border: '#717488' },
 };
 
+/**
+ * Why the system put this listing on top. Model B only — model A and off pass
+ * nothing and the card renders exactly as it did before.
+ */
+export interface ListingRecommendation {
+  /** 0-indexed position in the ranked set. */
+  rank: number;
+  reason: string;
+}
+
 interface ListingCardProps {
   listing: Listing;
+  recommendation?: ListingRecommendation | null;
   isSelected: boolean;
   isHovered: boolean;
   /** Zone color for the accent bar, or null when the map isn't zone-colored. */
@@ -34,6 +46,7 @@ interface ListingCardProps {
 
 function ListingCardInner({
   listing,
+  recommendation = null,
   isSelected,
   isHovered,
   accentColor,
@@ -75,7 +88,7 @@ function ListingCardInner({
   // The row lives on the meta line now, so the title names the section only.
   const locationLabel = `Section ${listing.sectionLabel}`;
 
-  return (
+  const row = (
     <div
       onClick={() => onClick(listing)}
       onMouseEnter={disableHover ? undefined : handleMouseEnter}
@@ -121,6 +134,29 @@ function ListingCardInner({
         dealScore={listing.dealScore}
         borderColor={colors.border}
       />
+    </div>
+  );
+
+  if (!recommendation) return row;
+
+  // One pink strip under the row carries the whole treatment — the row itself is
+  // untouched, so a recommended card still reads as the same card.
+  return (
+    <div className="flex flex-col">
+      {row}
+      <div
+        onClick={() => onClick(listing)}
+        className="flex cursor-pointer items-start gap-1.5 rounded-b-sm border-x border-b border-[#CE3197] bg-[#FEF9FD] px-2 py-1.5"
+      >
+        <Sparkles className="mt-px size-3 shrink-0 text-[#CE3197]" />
+        <p className="min-w-0 text-caption leading-[18px] text-ink">
+          <span className="font-bold text-[#CE3197]">
+            {recommendation.rank === 0 ? 'Best Match' : 'Good Match'}
+          </span>
+          <span className="text-ink-muted"> &middot; </span>
+          {recommendation.reason}
+        </p>
+      </div>
     </div>
   );
 }

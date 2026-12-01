@@ -7,6 +7,8 @@ interface TicketDetailHeaderProps {
   sectionLabel: string;
   layoutMode: LayoutMode;
   onBack: () => void;
+  /** Model A's add-to-tray affordance. Hidden under model B and off. */
+  showCompare?: boolean;
   isCompared: boolean;
   comparedCount: number;
   isComparisonFull: boolean;
@@ -27,6 +29,7 @@ export function TicketDetailHeader({
   sectionLabel,
   layoutMode,
   onBack,
+  showCompare = true,
   isCompared,
   comparedCount,
   isComparisonFull,
@@ -56,7 +59,7 @@ export function TicketDetailHeader({
       </button>
 
       <div className="absolute right-4 top-4 flex items-center gap-2">
-        {comparedCount > 0 && (
+        {showCompare && comparedCount > 0 && (
           <button
             type="button"
             onClick={onViewComparisons}
@@ -68,6 +71,7 @@ export function TicketDetailHeader({
             {comparedCount}
           </button>
         )}
+        {showCompare && (
         <button
           type="button"
           onClick={onToggleCompare}
@@ -85,6 +89,7 @@ export function TicketDetailHeader({
           {isCompared ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
           {isCompared ? 'Added' : 'Compare'}
         </button>
+        )}
       </div>
     </div>
   );

@@ -205,7 +205,7 @@ export function ZoneInventoryRoot() {
   }, [isDetailOpen]);
 
   const handleDetailAnimationEnd = (event: React.AnimationEvent) => {
-    // `.detail-content`'s own animation bubbles; only react to this element's.
+    // Inner animations bubble up; only react to this element's own.
     if (event.target !== event.currentTarget) return;
     if (detailPhase === 'entering') setDetailPhase('open');
     if (detailPhase === 'exiting') setDetailPhase('closed');
@@ -224,7 +224,7 @@ export function ZoneInventoryRoot() {
       className={`absolute inset-0 detail-panel--${detailPhase}`}
       onAnimationEnd={handleDetailAnimationEnd}
     >
-      <div key={detailListing.listingId} className="detail-content h-full w-full">
+      <div key={detailListing.listingId} className="h-full w-full">
         <ZoneTicketDetail
           className="h-full w-full"
           listing={detailListing}

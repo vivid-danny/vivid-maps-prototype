@@ -14,7 +14,16 @@ interface UseSeatMapPrototypeViewStateParams {
   currentScale: number;
   setCurrentScale: Dispatch<SetStateAction<number>>;
   navigateFn: (sel: SelectionState, zoom?: number) => void;
+  /**
+   * Extra narrowing from the comparison model, applied alongside the quantity
+   * filter. Model B's decision tree answers arrive here rather than downstream
+   * so the venue map filters in step with the list — same path, one definition
+   * of what's on offer.
+   */
+  decisionPredicates?: Array<(listing: Listing) => boolean>;
 }
+
+const NO_PREDICATES: Array<(listing: Listing) => boolean> = [];
 
 export function useSeatMapPrototypeViewState({
   model,
@@ -23,6 +32,7 @@ export function useSeatMapPrototypeViewState({
   currentScale,
   setCurrentScale,
   navigateFn,
+  decisionPredicates = NO_PREDICATES,
 }: UseSeatMapPrototypeViewStateParams) {
   const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
   const [hoverState, setHoverState] = useState<HoverState>(EMPTY_HOVER);
@@ -30,33 +40,22 @@ export function useSeatMapPrototypeViewState({
   const [viewMode, setViewMode] = useState<ViewMode>('listings');
   const [quantityFilter, setQuantityFilter] = useState<number>(2);
 
-  const listings = useMemo(() => {
-    return model.listings.filter(l => l.quantityAvailable >= quantityFilter);
-  }, [model.listings, quantityFilter]);
+  /**
+   * One definition of "available to this buyer", used by the list, the seat
+   * assignments, the pins and the map paint alike. Everything narrowing flows
+   * through here — nothing downstream re-derives it.
+   */
+  const matchesFilters = useCallback(
+    (listing: Listing) =>
+      listing.quantityAvailable >= quantityFilter
+      && decisionPredicates.every((predicate) => predicate(listing)),
+    [quantityFilter, decisionPredicates],
+  );
 
-  const visualSeatAssignments = useMemo(() => {
-    const filteredListings = model.listings.filter((listing) => listing.quantityAvailable >= quantityFilter);
-    const filteredListingsBySection = new Map<string, Listing[]>();
-    for (const listing of filteredListings) {
-      const existing = filteredListingsBySection.get(listing.sectionId);
-      if (existing) {
-        existing.push(listing);
-      } else {
-        filteredListingsBySection.set(listing.sectionId, [listing]);
-      }
-    }
-
-    return deriveVisualSeatAssignments({
-      ...model,
-      listings: filteredListings,
-      listingsBySection: filteredListingsBySection,
-    });
-  }, [model, quantityFilter]);
-
-  const selectedListing = useMemo(() => {
-    if (!selection.listingId) return null;
-    return listings.find((l) => l.listingId === selection.listingId) || null;
-  }, [listings, selection.listingId]);
+  const listings = useMemo(
+    () => model.listings.filter(matchesFilters),
+    [model.listings, matchesFilters],
+  );
 
   const listingsBySection = useMemo(() => {
     const map = new Map<string, Listing[]>();
@@ -68,14 +67,27 @@ export function useSeatMapPrototypeViewState({
     return map;
   }, [listings]);
 
+  const visualSeatAssignments = useMemo(() => {
+    return deriveVisualSeatAssignments({
+      ...model,
+      listings,
+      listingsBySection,
+    });
+  }, [model, listings, listingsBySection]);
+
+  const selectedListing = useMemo(() => {
+    if (!selection.listingId) return null;
+    return listings.find((l) => l.listingId === selection.listingId) || null;
+  }, [listings, selection.listingId]);
+
   const pinsBySection = useMemo(() => {
     const map = new Map<string, PinData[]>();
     for (const [sectionId, pins] of model.pinsBySection) {
-      const filtered = pins.filter(p => p.listing.quantityAvailable >= quantityFilter);
+      const filtered = pins.filter((p) => matchesFilters(p.listing));
       if (filtered.length > 0) map.set(sectionId, filtered);
     }
     return map;
-  }, [model.pinsBySection, quantityFilter]);
+  }, [model.pinsBySection, matchesFilters]);
 
   // Clear selected listing if it gets filtered out by quantity change
   useEffect(() => {

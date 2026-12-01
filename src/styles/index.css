@@ -40,8 +40,10 @@
   --detail-slide-duration:   350ms;
   --detail-slide-easing-in:  cubic-bezier(0.215, 0.61, 0.355, 1);
   --detail-slide-easing-out: cubic-bezier(0.55, 0.085, 0.68, 0.53);
-  --detail-content-duration: 350ms;
-  --detail-content-easing:   ease-out;
+  /* How far the page being covered recedes. Shares the panel's curve and
+     duration so the two read as one movement, not two. */
+  --detail-underlay-scale:   0.96;
+  --detail-underlay-opacity: 0.6;
 }
 
 /* The detail is a forward navigation step: it pushes in from the right and
@@ -57,11 +59,6 @@
   to   { opacity: 0.95; transform: translateX(100%); }
 }
 
-@keyframes detailContentIn {
-  0% { filter: blur(10px); }
-  100% { filter: blur(0px); }
-}
-
 .detail-panel--entering {
   animation: detailSlideIn var(--detail-panel-duration) var(--detail-panel-easing) forwards;
 }
@@ -72,8 +69,41 @@
 .detail-panel--exiting {
   animation: detailSlideOut var(--detail-panel-duration) var(--detail-panel-easing) forwards;
 }
-.detail-content {
-  animation: detailContentIn var(--detail-content-duration) var(--detail-content-easing);
+
+/* The page underneath steps back as the detail arrives, so the slide reads as a
+   new page covering this one rather than a drawer appearing beside it. It is
+   fully hidden once the detail is open — the motion is the whole point. */
+@keyframes detailUnderlayRecede {
+  from { transform: scale(1); opacity: 1; }
+  to   { transform: scale(var(--detail-underlay-scale)); opacity: var(--detail-underlay-opacity); }
+}
+
+@keyframes detailUnderlayReturn {
+  from { transform: scale(var(--detail-underlay-scale)); opacity: var(--detail-underlay-opacity); }
+  to   { transform: scale(1); opacity: 1; }
+}
+
+.detail-underlay--entering {
+  animation: detailUnderlayRecede var(--detail-panel-duration) var(--detail-panel-easing) forwards;
+  will-change: transform, opacity;
+}
+.detail-underlay--open {
+  transform: scale(var(--detail-underlay-scale));
+  opacity: var(--detail-underlay-opacity);
+}
+.detail-underlay--exiting {
+  animation: detailUnderlayReturn var(--detail-panel-duration) var(--detail-panel-easing) forwards;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-underlay--entering,
+  .detail-underlay--open,
+  .detail-underlay--exiting {
+    animation: none;
+    transform: none;
+    opacity: 1;
+  }
 }
 
 /* ─── Comparison Tray + View ─────────────────────────────────── */

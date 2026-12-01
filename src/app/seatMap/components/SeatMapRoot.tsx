@@ -22,7 +22,11 @@ import { useSeatMapPrototypeViewState } from '../state/useSeatMapPrototypeViewSt
 import { useComparison } from '../state/useComparison';
 import { useLayoutMode } from '../state/useLayoutMode';
 import { PrototypeControls } from './PrototypeControls';
-import { EMPTY_SELECTION } from '../model/types';
+import { useDecisionTree } from '../decisionTree/useDecisionTree';
+import { DecisionPanel } from '../decisionTree/DecisionPanel';
+import { DecisionSheet } from '../decisionTree/DecisionSheet';
+import { rankIndexByListingId, rankListings, recommendationReason } from '../decisionTree/ranking';
+import type { ComparisonModel } from '../decisionTree/types';
 import type { Listing, SeatColors, SelectionState, SortBy } from '../model/types';
 
 type DetailPhase = 'closed' | 'entering' | 'open' | 'exiting';
@@ -34,8 +38,15 @@ const LazyMapLibreVenue = lazy(async () => {
   return { default: mod.MapLibreVenue };
 });
 
-export function SeatMapRoot() {
+interface SeatMapRootProps {
+  /** Which comparison prototype is live. Comes from the URL — see `routes.ts`. */
+  comparisonModel: ComparisonModel;
+  onComparisonModelChange: (model: ComparisonModel) => void;
+}
+
+export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMapRootProps) {
   const mapDef = MAP_REGISTRY[0]!;
+  const isModelA = comparisonModel === 'a';
 
   const mapInstanceRef = useRef<MaplibreMap | null>(null);
   const isResettingRef = useRef(false);
@@ -133,6 +144,8 @@ export function SeatMapRoot() {
     currentScale,
   });
 
+  const decision = useDecisionTree(comparisonModel === 'b');
+
   const viewState = useSeatMapPrototypeViewState({
     model,
     layoutMode,
@@ -140,8 +153,45 @@ export function SeatMapRoot() {
     currentScale,
     setCurrentScale,
     navigateFn,
+    decisionPredicates: decision.predicates,
   });
   const comparison = useComparison(viewState.listings);
+
+  /**
+   * An active question supplies the ordering, so the panel's sort control steps
+   * aside. Ranking is computed over the narrowed set and handed down as an index
+   * — the panel narrows further by map selection, and the Best Match reasons
+   * have to stay relative to what the buyer actually sees.
+   */
+  const { question: decisionQuestion, followUp: decisionFollowUp } = decision;
+  const decisionRankIndex = useMemo(() => {
+    if (!decisionQuestion) return null;
+    return rankIndexByListingId(
+      rankListings(viewState.listings, decisionQuestion, decisionFollowUp),
+    );
+  }, [viewState.listings, decisionQuestion, decisionFollowUp]);
+
+  const getRecommendationReason = useCallback(
+    (listing: Listing, displayedIndex: number) => {
+      if (!decisionQuestion) return '';
+      return recommendationReason(
+        listing,
+        displayedIndex,
+        decisionQuestion,
+        decisionFollowUp,
+        decision.recommendedCount,
+      );
+    },
+    [decisionQuestion, decisionFollowUp, decision.recommendedCount],
+  );
+
+  const decisionPanelProps = {
+    rankIndex: decisionRankIndex,
+    recommendedCount: decision.recommendedCount,
+    getRecommendationReason,
+    rerankKey: decisionQuestion ? `${decisionQuestion.id}:${decisionFollowUp?.id ?? 'none'}` : null,
+    loadingLabel: decision.isLoading ? 'Finding the best matches for you…' : null,
+  };
   const { resetViewState } = viewState;
   const hasActiveSelection = !!(
     viewState.selection.sectionId
@@ -223,6 +273,22 @@ export function SeatMapRoot() {
   useEffect(() => {
     mapInstanceRef.current?.resize();
   }, [isMobile]);
+
+  /**
+   * MapLibre needs telling when its container changed width — the decision panel
+   * pushes the whole row, so the canvas is narrower than it thinks it is.
+   *
+   * `resize()` keeps the center and zoom, which crops a venue that was already
+   * filling the width. Re-fit when the buyer hasn't drilled in; leave their view
+   * alone when they have, since the panel is meant to narrow the list, not move
+   * the map out from under them.
+   */
+  const handleDecisionPanelSettled = useCallback(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    map.resize();
+    if (!hasActiveSelection) fitVenue(map, { padding: isMobile ? 0 : 40, duration: 300 });
+  }, [hasActiveSelection, isMobile]);
 
   // --- Detail panel slide transition ---
   const isDetailOpen = viewState.viewMode === 'detail' && !!viewState.selectedListing;
@@ -310,43 +376,69 @@ export function SeatMapRoot() {
           displayMode={controller.displayMode}
           config={config}
           resetVersion={controlsResetVersion}
+          comparisonModel={comparisonModel}
+          onComparisonModelChange={onComparisonModelChange}
           onConfigChange={updateConfig}
           onResetConfig={handleResetAll}
         />
 
-        <div className="flex-1 min-w-0 flex">
+        <div className="flex-1 min-w-0 flex relative">
         <div
           className={`flex ${
             isMobile
-              ? 'flex-col bg-white w-full h-full overflow-hidden relative'
+              ? `flex-col bg-white w-full h-full overflow-hidden relative detail-underlay--${detailPhase}`
               : 'flex-row w-full h-full overflow-hidden'
           }`}
         >
+          {/* Desktop: model B's decision panel — a sibling of the sidebar, so the
+              ticket detail overlay inside that sidebar never covers it. */}
+          {!isMobile && comparisonModel === 'b' && (
+            <DecisionPanel
+              isOpen={decision.isPanelOpen}
+              selection={decision.selection}
+              streamingText={decision.streamingText}
+              isStreaming={decision.isStreaming}
+              onLevel0Select={decision.selectLevel0}
+              onLevel1Select={decision.selectLevel1}
+              onBackToLevel0={decision.backToLevel0}
+              onSomethingElseSubmit={decision.submitSomethingElse}
+              onTransitionSettled={handleDecisionPanelSettled}
+            />
+          )}
+
           {/* Desktop: sidebar panel (listings + detail overlay) */}
           {!isMobile && (
             <div className="h-full shrink-0 p-4" style={{ width: '40%', maxWidth: '40rem' }}>
               <div className="w-full h-full rounded-lg overflow-hidden relative flex flex-col gap-4 bg-white p-4">
-                <div className="shrink-0 flex flex-col gap-4">
-                  <EventDetails eventInfo={model.eventInfo} variant="desktop" />
-                  <FilterChips
-                    quantityFilter={viewState.quantityFilter}
-                    onQuantityFilterChange={viewState.setQuantityFilter}
-                    comparedCount={comparison.comparedCount}
-                    onOpenComparison={comparison.openComparison}
+                {/* Everything the detail covers sits in one layer so it can
+                    recede as a single page rather than as loose parts. */}
+                <div className={`flex-1 min-h-0 flex flex-col gap-4 detail-underlay--${detailPhase}`}>
+                  <div className="shrink-0 flex flex-col gap-4">
+                    <EventDetails eventInfo={model.eventInfo} variant="desktop" />
+                    <FilterChips
+                      quantityFilter={viewState.quantityFilter}
+                      onQuantityFilterChange={viewState.setQuantityFilter}
+                      comparedCount={comparison.comparedCount}
+                      onOpenComparison={comparison.openComparison}
+                      comparisonModel={comparisonModel}
+                      isDecisionPanelOpen={decision.isPanelOpen}
+                      onToggleDecisionPanel={decision.togglePanel}
+                    />
+                  </div>
+                  <ListingsPanel
+                    className="flex-1 min-h-0 w-full"
+                    {...decisionPanelProps}
+                    listings={viewState.listings}
+                    zoneColorBySectionId={zoneColorBySectionId}
+                    selection={panelSelection}
+                    hoverState={viewState.hoverState}
+                    sortBy={sortBy}
+                    onSortByChange={setSortBy}
+                    onSelectListing={viewState.handleSelectFromPanel}
+                    onHoverListing={viewState.handleHoverFromPanel}
+                    disableHover={isMobile}
                   />
                 </div>
-                <ListingsPanel
-                  className="flex-1 min-h-0 w-full"
-                  listings={viewState.listings}
-                  zoneColorBySectionId={zoneColorBySectionId}
-                  selection={panelSelection}
-                  hoverState={viewState.hoverState}
-                  sortBy={sortBy}
-                  onSortByChange={setSortBy}
-                  onSelectListing={viewState.handleSelectFromPanel}
-                  onHoverListing={viewState.handleHoverFromPanel}
-                  disableHover={isMobile}
-                />
                 {showDetailOverlay && detailListing && (
                   <div
                     className={`absolute inset-0 detail-panel--${detailPhase}`}
@@ -354,7 +446,7 @@ export function SeatMapRoot() {
                   >
                     <div
                       key={detailListing.listingId}
-                      className="detail-content w-full h-full"
+                      className="w-full h-full"
                     >
                       <TicketDetail
                         className="w-full h-full"
@@ -363,6 +455,7 @@ export function SeatMapRoot() {
                         layoutMode={layoutMode}
                         initialQuantity={viewState.quantityFilter}
                         onBack={viewState.handleBackToListings}
+                        showCompare={isModelA}
                         isCompared={!!detailListingId && comparison.isCompared(detailListingId)}
                         comparedCount={comparison.comparedCount}
                         isComparisonFull={comparison.isComparisonFull}
@@ -489,11 +582,15 @@ export function SeatMapRoot() {
                   isFiltersOpen={isFilterSheetOpen}
                   comparedCount={comparison.comparedCount}
                   onOpenComparison={comparison.openComparison}
+                  comparisonModel={comparisonModel}
+                  isDecisionPanelOpen={decision.isPanelOpen}
+                  onToggleDecisionPanel={decision.togglePanel}
                 />
               </div>
               <div className="flex-1 min-h-0 relative overflow-hidden px-3">
                 <ListingsPanel
                   className="w-full h-full bg-white"
+                  {...decisionPanelProps}
                   listings={viewState.listings}
                   zoneColorBySectionId={zoneColorBySectionId}
                   selection={panelSelection}
@@ -510,15 +607,19 @@ export function SeatMapRoot() {
             </div>
           )}
 
-          {/* Mobile: detail overlay — covers full viewport (map + listings) */}
-          {isMobile && showDetailOverlay && detailListing && (
+        </div>
+
+        {/* Mobile: detail overlay — covers full viewport (map + listings). It is a
+            sibling of the page rather than a child, so the page can scale back
+            underneath it without dragging the detail along. */}
+        {isMobile && showDetailOverlay && detailListing && (
             <div
               className={`absolute inset-0 z-[60] detail-panel--${detailPhase}`}
               onAnimationEnd={handleDetailAnimationEnd}
             >
               <div
                 key={detailListing.listingId}
-                className="detail-content w-full h-full"
+                className="w-full h-full"
               >
                 <TicketDetail
                   className="w-full h-full"
@@ -527,6 +628,7 @@ export function SeatMapRoot() {
                   layoutMode={layoutMode}
                   initialQuantity={viewState.quantityFilter}
                   onBack={viewState.handleBackToListings}
+                  showCompare={isModelA}
                   isCompared={!!detailListingId && comparison.isCompared(detailListingId)}
                   comparedCount={comparison.comparedCount}
                   isComparisonFull={comparison.isComparisonFull}
@@ -538,8 +640,21 @@ export function SeatMapRoot() {
             </div>
           )}
         </div>
-        </div>
       </div>
+
+      {isMobile && comparisonModel === 'b' && (
+        <DecisionSheet
+          isOpen={decision.isPanelOpen}
+          selection={decision.selection}
+          streamingText={decision.streamingText}
+          isStreaming={decision.isStreaming}
+          onLevel0Select={decision.selectLevel0}
+          onLevel1Select={decision.selectLevel1}
+          onBackToLevel0={decision.backToLevel0}
+          onSomethingElseSubmit={decision.submitSomethingElse}
+          onClose={decision.hideShell}
+        />
+      )}
 
       {isMobile && (
         <FilterSheet
@@ -553,7 +668,7 @@ export function SeatMapRoot() {
       )}
 
       <ComparisonView
-        isOpen={comparison.isComparisonOpen}
+        isOpen={isModelA && comparison.isComparisonOpen}
         listings={comparison.comparedListings}
         allListings={model.listings}
         eventName={model.eventInfo.eventName}

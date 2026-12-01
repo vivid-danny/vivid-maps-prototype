@@ -3,6 +3,7 @@ import type { DisplayMode } from '../model/types';
 import type { SeatMapConfig } from '../config/types';
 import { THEME_IDS, THEME_LABELS } from '../config/themes';
 import type { ThemeId } from '../config/themes';
+import type { ComparisonModel } from '../decisionTree/types';
 
 interface PrototypeControlsProps {
   showControls: boolean;
@@ -10,9 +11,24 @@ interface PrototypeControlsProps {
   displayMode: DisplayMode;
   config: SeatMapConfig;
   resetVersion: number;
+  /**
+   * Which comparison prototype is live. Not part of `config` — it's addressed by
+   * URL, so selecting one navigates rather than writing state, and "Reset All"
+   * leaves it alone.
+   */
+  comparisonModel: ComparisonModel;
+  onComparisonModelChange: (model: ComparisonModel) => void;
   onConfigChange: (updates: Partial<SeatMapConfig>) => void;
   onResetConfig: () => void;
 }
+
+const COMPARISON_MODELS: readonly ComparisonModel[] = ['off', 'a', 'b'];
+
+const COMPARISON_MODEL_LABELS: Record<ComparisonModel, string> = {
+  off: 'Off',
+  a: 'Model A',
+  b: 'Model B',
+};
 
 function ToggleGroup<T extends string>({
   options,
@@ -179,6 +195,8 @@ export function PrototypeControls({
   displayMode,
   config,
   resetVersion,
+  comparisonModel,
+  onComparisonModelChange,
   onConfigChange,
   onResetConfig,
 }: PrototypeControlsProps) {
@@ -250,6 +268,19 @@ export function PrototypeControls({
                 <span className="text-gray-500">Mode:</span>
                 <span className="font-medium capitalize">{displayMode}</span>
               </div>
+            </div>
+
+            <div className="mb-6">
+              <div className="text-[11px] font-bold text-foreground mb-3">Comparison Model</div>
+              <ToggleGroup
+                options={COMPARISON_MODELS}
+                value={comparisonModel}
+                onChange={onComparisonModelChange}
+                getLabel={(m) => COMPARISON_MODEL_LABELS[m]}
+              />
+              <p className="mt-2 text-[11px] leading-[15px] text-gray-400">
+                Each model has its own URL, so this link is shareable.
+              </p>
             </div>
 
             <div className="mb-6">

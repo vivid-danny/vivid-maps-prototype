@@ -24,6 +24,19 @@ There is no dedicated lint script in `package.json`. Visual verification is stil
 
 ## Architecture Notes
 
+- Which prototype is live comes from the pathname, resolved in `src/app/routes.ts`:
+  `/` and `/model-a` are comparison model A, `/model-b` is the decision tree, `/off` has no
+  comparison affordances, and `/zones` is the zone-inventory prototype. Unrecognized paths
+  fall through to model A. `?prototype=zones` still works as an alias.
+- The active comparison model deliberately does **not** live in `SeatMapConfig` and never
+  touches localStorage — a stored value that disagreed with the URL is the bug `?theme=`
+  already has. `App.tsx` holds it as state seeded from the pathname, pushes history when
+  the prototype panel's toggle changes it, and listens for `popstate`.
+- Model B's decision predicates are applied inside `useSeatMapPrototypeViewState` alongside
+  the quantity filter, so the venue map filters in step with the list. Sections with no
+  surviving listing paint as unavailable, exactly as the quantity filter makes them.
+- While a model-B question is active, `ListingsPanel` takes its order from an upstream
+  `rankIndex` and the sort control reads "Best Match" and is locked.
 - The main map implementation lives in [src/app/components/MapLibreVenue.tsx](/Users/daniel.lopez/vividseats/vivid-maps-prototype/src/app/components/MapLibreVenue.tsx).
 - Map rendering is MapLibre layer-driven, not SVG DOM-driven.
 - Pins are MapLibre `Marker` overlays with React content.
@@ -35,12 +48,22 @@ For availability-specific constraints, see [DETAIL_AVAILABILITY.md](./DETAIL_AVA
 ## File Map
 
 ```text
+src/app/routes.ts
 src/app/components/MapLibreVenue.tsx
 src/app/seatMap/components/SeatMapRoot.tsx
+src/app/seatMap/decisionTree/
 src/app/seatMap/maplibre/
 src/app/seatMap/state/
 src/app/seatMap/mock/
 ```
+
+Model B (`src/app/seatMap/decisionTree/`):
+
+- `tree.ts` — the questions, their follow-ups and the free-text keyword matcher. **Placeholder
+  content**: which `Listing` fields each question keys off is provisional and expected to change.
+- `ranking.ts` — pure filter-stack and ranking helpers, covered by `ranking.test.ts`.
+- `useDecisionTree.ts` — selection, the loading beats and the streaming answer.
+- `DecisionPanel.tsx` (desktop) / `DecisionSheet.tsx` (mobile) / `DecisionChips.tsx` (shared).
 
 Important MapLibre files:
 
@@ -58,11 +81,12 @@ Important MapLibre files:
 - The hover-intent hook defaults to `0ms` — effectively immediate — for map and listings-panel
   hover, not a 100ms or 200ms delay. It still accepts a per-caller `delayMs` override, but no
   current caller passes one.
-- There is one comparison flow, not two. Listings are added from the ticket detail page's
-  Compare chip; the tray reopens from the compare button in the filter row. The second
-  interaction model (add from the listing card on hover / long-press, chips in a row under
-  the filters) was removed — do not document `comparisonModel`, `compareEnabled`, or
-  `ComparisonRow`.
+- There are two comparison models, selected by URL path, plus an off state. Model A is the
+  tray flow: listings are added from the ticket detail page's Compare chip and the tray
+  reopens from the compare button in the filter row. Model B is the decision tree: a
+  "Find my seats" chip opens a panel of plain-language questions that narrow and re-rank
+  both the list and the map. Under model B and off, model A's Compare chip is hidden.
+  Do not document `compareEnabled` or `ComparisonRow` — those were removed.
 
 ## Adding A Venue
 
