@@ -22,7 +22,7 @@ interface TicketDetailHeaderProps {
  * seat view.
  */
 const CHIP =
-  'flex h-8 items-center gap-1 rounded-[8px] px-3 text-small font-medium shadow-[0_1px_3px_rgba(0,0,0,0.05),0_1px_2px_-1px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.06)] transition-colors';
+  'flex h-8 items-center gap-1 rounded-[4px] px-3 text-small font-medium shadow-[0_1px_3px_rgba(0,0,0,0.05),0_1px_2px_-1px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.06)] transition-colors';
 
 export function TicketDetailHeader({
   seatViewUrl,
@@ -53,7 +53,7 @@ export function TicketDetailHeader({
         type="button"
         onClick={onBack}
         aria-label="Back to listings"
-        className={`absolute left-4 top-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] bg-white text-ink shadow-[0_1px_3px_rgba(0,0,0,0.05),0_1px_2px_-1px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.06)] transition-colors hover:bg-surface-50`}
+        className={`absolute left-4 top-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] bg-white text-ink shadow-[0_1px_3px_rgba(0,0,0,0.05),0_1px_2px_-1px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.06)] transition-colors hover:bg-surface-50`}
       >
         <ArrowLeft className="h-4 w-4" />
       </button>
