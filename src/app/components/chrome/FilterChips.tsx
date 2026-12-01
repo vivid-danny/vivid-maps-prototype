@@ -1,3 +1,4 @@
+import { Columns3 } from 'lucide-react';
 import { Icon, SelectChevron } from './Icon';
 
 interface FilterChipsProps {
@@ -9,6 +10,13 @@ interface FilterChipsProps {
   /** Mobile only: opens the "all filters" sheet, which also owns sort. */
   onOpenFilters?: () => void;
   isFiltersOpen?: boolean;
+  /**
+   * How many listings are in the comparison tray. Above zero, the row grows a compare
+   * chip — the only way back into the tray, which is otherwise reachable only by
+   * adding another listing from the ticket detail page.
+   */
+  comparedCount?: number;
+  onOpenComparison?: () => void;
 }
 
 /** Figma <Select>: 32px min-height, gray/200 border, 4px radius, centered label + chevron. */
@@ -40,10 +48,32 @@ export function FilterChips({
   onQuantityFilterChange,
   onOpenFilters,
   isFiltersOpen = false,
+  comparedCount = 0,
+  onOpenComparison,
 }: FilterChipsProps) {
   const qty = quantityFilter ?? 2;
   const isMobile = variant === 'mobile';
-  const sizing = isMobile ? 'shrink-0' : 'flex-1';
+  const showCompare = comparedCount > 0 && !!onOpenComparison;
+  // Desktop normally splits the row into equal chips (`flex-1`, zero basis). Once the
+  // compare chip claims its ~54px there isn't enough left for four equal chips to hold
+  // their labels, so switch to `grow`: each chip starts at its content width and only
+  // the surplus is shared, which keeps "$28 - $1,350" and "2 Tickets" intact.
+  const sizing = isMobile ? 'shrink-0' : showCompare ? 'grow' : 'flex-1';
+
+  // Neutral chip, same weight as the filters it sits beside — it reports state, it
+  // isn't a call to action, and a pink fill here reads as a pressed toggle.
+  const compareChip = showCompare ? (
+    <button
+      type="button"
+      onClick={onOpenComparison}
+      aria-label={`Compare ${comparedCount} ${comparedCount === 1 ? 'listing' : 'listings'}`}
+      title="Open comparison"
+      className={`${SELECT_CHIP} shrink-0 cursor-pointer gap-1.5 transition-colors hover:bg-surface-50`}
+    >
+      <Columns3 className="h-3.5 w-3.5" />
+      {comparedCount}
+    </button>
+  ) : null;
 
   return (
     <div
@@ -62,6 +92,8 @@ export function FilterChips({
           <Icon name="filter" />
         </button>
       )}
+
+      {!isMobile && compareChip}
 
       <StaticChip label="$28 - $1,350" sizing={sizing} />
 
@@ -93,6 +125,8 @@ export function FilterChips({
       {!isMobile && <StaticChip label="Perks" sizing={sizing} />}
 
       <StaticChip label="Zones" sizing={sizing} />
+
+      {isMobile && compareChip}
     </div>
   );
 }

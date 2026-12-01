@@ -8,6 +8,7 @@ import { buildSectionSelection, buildRowSelection, buildListingSelection } from 
 import {
   declutterPins,
   getBestDealListingWithMinScoreFallback,
+  keepComparedPins,
   MAPLIBRE_DECLUTTER_BASE_DISTANCE,
   splitSeatModePins,
 } from '../behavior/pins';
@@ -32,6 +33,9 @@ interface UseMapPinsOptions {
   seatColors: SeatColors;
   isMobile: boolean;
   pinDensity: PinDensityConfig;
+  /** Listings in the comparison tray — their pins carry the compare glyph and, at seat
+   *  level, are exempt from the declutter and collision passes. */
+  comparedListingIds: string[];
   onSelect: (selection: SelectionState) => void;
   visualSeatIdsByListingId: Map<string, string[]>;
   visualRowIdByListingId: Map<string, string | null>;
@@ -45,6 +49,7 @@ interface PinRenderData {
   listing: Listing;
   isHovered: boolean;
   isSelected: boolean;
+  isCompared: boolean;
 }
 
 interface MarkerEntry {
@@ -52,6 +57,7 @@ interface MarkerEntry {
   root: Root;
   isHovered: boolean;
   isSelected: boolean;
+  isCompared: boolean;
   interactive: boolean;
 }
 
@@ -236,7 +242,15 @@ function upsertHoverPinMarker({
     } else {
       innerEl.style.animation = '';
     }
-    renderPin(reusable.root, pinData.listing, true, false, seatColors, showSeatView);
+    renderPin({
+      root: reusable.root,
+      listing: pinData.listing,
+      isHovered: true,
+      isSelected: false,
+      isCompared: pinData.isCompared,
+      seatColors,
+      showSeatView,
+    });
     reusable.marker.getElement().style.zIndex = markerZIndex(true, false);
     reusable.isHovered = true;
     return;
@@ -253,20 +267,44 @@ function upsertHoverPinMarker({
     inner.style.animation = POLE_ENTER_ANIMATION;
   }
   const root = createRoot(inner);
-  renderPin(root, pinData.listing, true, false, seatColors, showSeatView);
+  renderPin({
+    root,
+    listing: pinData.listing,
+    isHovered: true,
+    isSelected: false,
+    isCompared: pinData.isCompared,
+    seatColors,
+    showSeatView,
+  });
   const marker = new Marker({ element: wrapper }).setLngLat(pinData.lngLat).addTo(map);
   marker.getElement().style.zIndex = markerZIndex(true, false);
-  current.set(HOVER_PIN_ID, { marker, root, isHovered: true, isSelected: false, interactive });
+  current.set(HOVER_PIN_ID, {
+    marker,
+    root,
+    isHovered: true,
+    isSelected: false,
+    isCompared: pinData.isCompared,
+    interactive,
+  });
 }
 
-function renderPin(
-  root: Root,
-  listing: Listing,
-  isHovered: boolean,
-  isSelected: boolean,
-  seatColors: SeatColors,
+function renderPin({
+  root,
+  listing,
+  isHovered,
+  isSelected,
+  isCompared,
+  seatColors,
   showSeatView = true,
-): void {
+}: {
+  root: Root;
+  listing: Listing;
+  isHovered: boolean;
+  isSelected: boolean;
+  isCompared: boolean;
+  seatColors: SeatColors;
+  showSeatView?: boolean;
+}): void {
   root.render(
     createElement(Pin, {
       x: 0,
@@ -275,6 +313,7 @@ function renderPin(
       dealScore: listing.dealScore,
       isHovered,
       isSelected,
+      isCompared,
       defaultColor: seatColors.pinDefault,
       hoverColor: seatColors.pinHovered,
       pressedColor: seatColors.pinPressed,
@@ -302,6 +341,7 @@ export function useMapPins({
   seatColors,
   isMobile,
   pinDensity,
+  comparedListingIds,
   onSelect,
   visualSeatIdsByListingId,
   visualRowIdByListingId,
@@ -336,6 +376,10 @@ export function useMapPins({
   displayModeRef.current = displayMode;
   const pinDataRef = useRef(new Map<string, PinRenderData>());
   const collisionHiddenRef = useRef<Set<string>>(new Set());
+
+  const comparedIdSet = useMemo(() => new Set(comparedListingIds), [comparedListingIds]);
+  const comparedIdSetRef = useRef(comparedIdSet);
+  comparedIdSetRef.current = comparedIdSet;
 
   // basePins: computes the static set of pins (no hover state).
   // Rebuilds only when model/displayMode/selection changes — NOT on hover transitions.
@@ -396,12 +440,16 @@ export function useMapPins({
         });
       }
       const decluttered = displayMode === 'seats'
-        ? splitSeatModePins(
+        ? keepComparedPins(
+          splitSeatModePins(
+            allCandidates,
+            selection.sectionId,
+            pinDensity.seatsBackground,
+            isMobile,
+            MAPLIBRE_DECLUTTER_BASE_DISTANCE,
+          ),
           allCandidates,
-          selection.sectionId,
-          pinDensity.seatsBackground,
-          isMobile,
-          MAPLIBRE_DECLUTTER_BASE_DISTANCE,
+          comparedIdSet,
         )
         : declutterPins(
           allCandidates,
@@ -412,7 +460,15 @@ export function useMapPins({
         );
       for (const { pin, x, y, sectionId } of decluttered) {
         const isSelected = selectedListing?.listingId === pin.listing.listingId;
-        pins.push({ listingId: pin.listing.listingId, lngLat: [x, y], sectionId, listing: pin.listing, isHovered: false, isSelected });
+        pins.push({
+          listingId: pin.listing.listingId,
+          lngLat: [x, y],
+          sectionId,
+          listing: pin.listing,
+          isHovered: false,
+          isSelected,
+          isCompared: comparedIdSet.has(pin.listing.listingId),
+        });
       }
     }
 
@@ -441,6 +497,7 @@ export function useMapPins({
             listing,
             isHovered: false,
             isSelected: selectedListing?.listingId === listing.listingId,
+            isCompared: comparedIdSet.has(listing.listingId),
           });
         }
       }
@@ -470,12 +527,13 @@ export function useMapPins({
           listing: selectedListing,
           isHovered: false,
           isSelected: true,
+          isCompared: comparedIdSet.has(selectedListing.listingId),
         });
       }
     }
 
     return pins;
-  }, [model, sectionCenters, displayMode, zoomedDisplay, selectedListing, selection, isMobile, seatCoords, pinDensity]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [model, sectionCenters, displayMode, zoomedDisplay, selectedListing, selection, isMobile, seatCoords, pinDensity, comparedIdSet]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sync markers to basePins (create/remove/update) — does NOT manage hover state.
   useEffect(() => {
@@ -512,29 +570,54 @@ export function useMapPins({
         // Update position — lngLat changes when displayMode transitions
         // (e.g. section center → row center)
         existing.marker.setLngLat(pin.lngLat);
-        if (existing.isSelected !== pin.isSelected) {
-          renderPin(existing.root, pin.listing, existing.isHovered, pin.isSelected, seatColorsRef.current);
+        if (existing.isSelected !== pin.isSelected || existing.isCompared !== pin.isCompared) {
+          renderPin({
+            root: existing.root,
+            listing: pin.listing,
+            isHovered: existing.isHovered,
+            isSelected: pin.isSelected,
+            isCompared: pin.isCompared,
+            seatColors: seatColorsRef.current,
+          });
           existing.marker.getElement().style.zIndex = markerZIndex(existing.isHovered, pin.isSelected);
           existing.isSelected = pin.isSelected;
+          existing.isCompared = pin.isCompared;
         }
       } else {
         const pinId = pin.listingId;
-        const { wrapper, inner } = createMarkerEl((e) => {
-          e.stopPropagation();
-          const data = pinDataRef.current.get(pinId);
-          if (!data) return;
-          onSelectRef.current(buildPinSelection(
-            data,
-            displayModeRef.current,
-            visualSeatIdsByListingId,
-            visualRowIdByListingId,
-          ));
+        const { wrapper, inner } = createMarkerEl({
+          interactive: true,
+          onClick: (e) => {
+            e.stopPropagation();
+            const data = pinDataRef.current.get(pinId);
+            if (!data) return;
+            onSelectRef.current(buildPinSelection(
+              data,
+              displayModeRef.current,
+              visualSeatIdsByListingId,
+              visualRowIdByListingId,
+            ));
+          },
         });
         const root = createRoot(inner);
-        renderPin(root, pin.listing, false, pin.isSelected, seatColorsRef.current);
+        renderPin({
+          root,
+          listing: pin.listing,
+          isHovered: false,
+          isSelected: pin.isSelected,
+          isCompared: pin.isCompared,
+          seatColors: seatColorsRef.current,
+        });
         const marker = new Marker({ element: wrapper }).setLngLat(pin.lngLat).addTo(map);
         marker.getElement().style.zIndex = markerZIndex(false, pin.isSelected);
-        current.set(pin.listingId, { marker, root, isHovered: false, isSelected: pin.isSelected, interactive: true });
+        current.set(pin.listingId, {
+          marker,
+          root,
+          isHovered: false,
+          isSelected: pin.isSelected,
+          isCompared: pin.isCompared,
+          interactive: true,
+        });
       }
     }
 
@@ -573,7 +656,14 @@ export function useMapPins({
               && hoverState.rowId === getVisualRowId(pin.listing, visualRowIdByListingId)
             : hoverState.listingId === pin.listingId;
       if (entry.isHovered !== isHovered) {
-        renderPin(entry.root, pin.listing, isHovered, entry.isSelected, seatColorsRef.current);
+        renderPin({
+          root: entry.root,
+          listing: pin.listing,
+          isHovered,
+          isSelected: entry.isSelected,
+          isCompared: pin.isCompared,
+          seatColors: seatColorsRef.current,
+        });
         entry.marker.getElement().style.zIndex = markerZIndex(isHovered, entry.isSelected);
         entry.isHovered = isHovered;
       }
@@ -604,6 +694,7 @@ export function useMapPins({
             const hoverPinData: PinRenderData = {
               listingId: HOVER_PIN_ID, lngLat, sectionId: hoverState.sectionId!,
               listing: cheapest, isHovered: true, isSelected: false,
+              isCompared: comparedIdSetRef.current.has(cheapest.listingId),
             };
             pinDataRef.current.set(HOVER_PIN_ID, hoverPinData);
             upsertHoverPinMarker({
@@ -641,6 +732,7 @@ export function useMapPins({
             listing: hoveredPanelOnlyListing,
             isHovered: true,
             isSelected: false,
+            isCompared: comparedIdSetRef.current.has(hoveredPanelOnlyListing.listingId),
           };
           pinDataRef.current.set(HOVER_PIN_ID, hoverPinData);
           upsertHoverPinMarker({
@@ -681,6 +773,7 @@ export function useMapPins({
             const hoverPinData: PinRenderData = {
               listingId: HOVER_PIN_ID, lngLat, sectionId: hoverState.sectionId!,
               listing: cheapest, isHovered: true, isSelected: false,
+              isCompared: comparedIdSetRef.current.has(cheapest.listingId),
             };
             pinDataRef.current.set(HOVER_PIN_ID, hoverPinData);
             upsertHoverPinMarker({
@@ -718,6 +811,7 @@ export function useMapPins({
             listing: hoveredPanelOnlyListing,
             isHovered: true,
             isSelected: false,
+            isCompared: comparedIdSetRef.current.has(hoveredPanelOnlyListing.listingId),
           };
           pinDataRef.current.set(HOVER_PIN_ID, hoverPinData);
           upsertHoverPinMarker({
@@ -756,6 +850,7 @@ export function useMapPins({
             listing: hoveredListing,
             isHovered: true,
             isSelected: false,
+            isCompared: comparedIdSetRef.current.has(hoveredListing.listingId),
           };
           pinDataRef.current.set(HOVER_PIN_ID, hoverPinData);
           upsertHoverPinMarker({
@@ -807,6 +902,7 @@ export function useMapPins({
           screenY: projected.y,
           isSelected: data.isSelected,
           isHovered: entry.isHovered || id === HOVER_PIN_ID,
+          isCompared: data.isCompared,
           dealScore: data.listing.dealScore,
           price: data.listing.price,
         });

@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { SeatColors } from '../model/types';
 import type { SeatMapConfig } from '../config/types';
-import { COMPARISON_MODELS } from '../config/types';
 import { THEMES, THEME_IDS } from '../config/themes';
 import type { ThemeId } from '../config/themes';
 
 const STORAGE_KEY = 'seat-map-prototype-config';
 const VALID_THEME_IDS: readonly string[] = THEME_IDS;
-const VALID_COMPARISON_MODELS: readonly string[] = COMPARISON_MODELS;
 
 function readStoredConfig(): Partial<SeatMapConfig> | null {
   if (typeof window === 'undefined') return null;
@@ -55,14 +53,10 @@ export function useSeatMapConfig({ initialConfig, resetConfig: resetConfigValue 
       stored.theme = 'branded';
     }
 
-    // Comparison model migration — a stale/renamed value would survive the
-    // `...stored` spread and leave the ToggleGroup with nothing highlighted.
-    if (!stored.comparisonModel || !VALID_COMPARISON_MODELS.includes(stored.comparisonModel)) {
-      stored.comparisonModel = initialConfig.comparisonModel;
-    }
-
-    // Migration: listing card size is now fixed to the standard spec
+    // Migration: listing card size is now fixed to the standard spec, and the
+    // comparison interaction-model toggle is gone (model B was retired).
     delete (stored as Record<string, unknown>).listingCardSize;
+    delete (stored as Record<string, unknown>).comparisonModel;
 
     // Migration: flat overlay fields → nested overlays object
     if (!stored.overlays || typeof stored.overlays !== 'object') {

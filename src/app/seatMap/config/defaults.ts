@@ -13,7 +13,6 @@ export function createDefaultSeatMapConfig(): SeatMapConfig {
     zoomedDisplay: 'seats',
     connectorWidth: 3,
     showConnectors: true,
-    comparisonModel: 'a',
     sectionStrokeWidth: 16,
     venueStrokeWidth: 2,
     pinDensity: { sections: 0.15, rows: 0.20, seatsBackground: 0.06 },

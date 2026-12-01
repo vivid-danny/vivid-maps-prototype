@@ -3,6 +3,7 @@ import type { Listing, PinData } from '../model/types';
 import {
   declutterPins,
   getBestDealPinWithMinScoreFallback,
+  keepComparedPins,
   splitSeatModePins,
 } from './pins';
 
@@ -133,5 +134,32 @@ describe('splitSeatModePins', () => {
     });
 
     expect(placed.map((pin) => pin.pin.listing.listingId)).toEqual(['bg-a', 'bg-far', 'active-a', 'active-b']);
+  });
+});
+
+describe('keepComparedPins', () => {
+  const a = createResolvedPin(createListing({ listingId: 'a' }), 0, 0);
+  const b = createResolvedPin(createListing({ listingId: 'b' }), 1, 1);
+  const c = createResolvedPin(createListing({ listingId: 'c' }), 2, 2);
+
+  it('returns the same reference when nothing is compared', () => {
+    const kept = [a];
+    expect(keepComparedPins(kept, [a, b, c], new Set())).toBe(kept);
+  });
+
+  it('re-admits a compared candidate the declutter pass dropped', () => {
+    const result = keepComparedPins([a], [a, b, c], new Set(['c']));
+    expect(result.map((p) => p.pin.listing.listingId)).toEqual(['a', 'c']);
+  });
+
+  it('does not duplicate a compared candidate that was already kept', () => {
+    const kept = [a, b];
+    const result = keepComparedPins(kept, [a, b, c], new Set(['a', 'b']));
+    expect(result).toBe(kept);
+  });
+
+  it('ignores compared ids with no candidate on the map', () => {
+    const kept = [a];
+    expect(keepComparedPins(kept, [a, b], new Set(['nowhere']))).toBe(kept);
   });
 });

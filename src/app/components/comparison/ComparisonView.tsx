@@ -3,12 +3,18 @@ import { X } from 'lucide-react';
 import type { LayoutMode, Listing } from '../../seatMap/model/types';
 import { MAX_COMPARISON } from '../../seatMap/behavior/comparison';
 import { ComparisonCard } from './ComparisonCard';
+import { PriceFacts } from './PriceFacts';
 
 type ComparePhase = 'closed' | 'entering' | 'open' | 'exiting';
 
 interface ComparisonViewProps {
   isOpen: boolean;
   listings: Listing[];
+  /** Every listing for the event — the price facts are market context, not tray-only. */
+  allListings: Listing[];
+  eventName: string;
+  /** sectionId -> zone color, shared with the listings panel so the rows match. */
+  zoneColorBySectionId: Map<string, string>;
   layoutMode: LayoutMode;
   onClose: () => void;
   onRemove: (listingId: string) => void;
@@ -16,7 +22,9 @@ interface ComparisonViewProps {
 }
 
 /**
- * Comparison surface: a centered modal on desktop, a bottom sheet on mobile.
+ * Comparison surface: a right-hand panel on desktop, a bottom sheet on mobile.
+ * The panel leaves the map visible beside it — the point of comparing is to keep
+ * looking at where the seats are.
  * Rendered `fixed` at the app root so it escapes the map container's overflow
  * clipping without needing a portal.
  *
@@ -26,6 +34,9 @@ interface ComparisonViewProps {
 export function ComparisonView({
   isOpen,
   listings,
+  allListings,
+  eventName,
+  zoneColorBySectionId,
   layoutMode,
   onClose,
   onRemove,
@@ -73,10 +84,10 @@ export function ComparisonView({
 
   const surfaceClass = isMobile
     ? `compare-sheet--${phase} w-full max-h-[85vh] rounded-t-lg`
-    : `compare-modal--${phase} w-[560px] max-h-[80vh] rounded-lg`;
+    : `compare-panel--${phase} h-full w-[420px] max-w-[90vw]`;
 
   return (
-    <div className={`fixed inset-0 z-[80] flex ${isMobile ? 'items-end' : 'items-center justify-center'}`}>
+    <div className={`fixed inset-0 z-[80] flex ${isMobile ? 'items-end' : 'justify-end'}`}>
       <button
         type="button"
         aria-label="Close comparison"
@@ -95,17 +106,12 @@ export function ComparisonView({
         )}
 
         <div className="flex shrink-0 items-center justify-between border-b border-line-thin px-4 py-3">
-          <div className="min-w-0">
-            <h2 className="text-body font-bold text-ink">Compare tickets</h2>
-            <p className="text-caption font-normal text-ink-muted">
-              {visibleListings.length} of {MAX_COMPARISON} selected
-            </p>
-          </div>
+          <h2 className="min-w-0 text-body font-bold text-ink">Compare tickets</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close comparison"
-            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded border border-line bg-white text-ink transition-colors hover:bg-surface-50"
+            className="-mr-1 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded text-ink-secondary transition-colors hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -113,17 +119,37 @@ export function ComparisonView({
 
         <div
           className={`no-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 ${
-            isMobile ? 'pb-8' : ''
+            isMobile ? 'pb-14' : 'pb-10'
           }`}
         >
           {visibleListings.map((listing) => (
             <ComparisonCard
               key={listing.listingId}
               listing={listing}
+              accentColor={zoneColorBySectionId.get(listing.sectionId) ?? null}
               onRemove={onRemove}
               onView={onView}
             />
           ))}
+
+          {/* One dotted placeholder per free slot — how many more fit, shown rather
+              than counted. It carries the listing row's 80px band and seat-view lane
+              so an empty slot reads as a listing-shaped gap, not a rule.
+              `shrink-0` keeps the band at full height once the tray scrolls.
+              Decorative: there is nothing to act on here. */}
+          {Array.from({ length: Math.max(0, MAX_COMPARISON - visibleListings.length) }).map(
+            (_, index) => (
+              <div
+                key={`empty-${index}`}
+                aria-hidden
+                className="flex h-20 shrink-0 rounded-sm border border-dashed border-line"
+              >
+                <div className="h-full w-[100px] shrink-0 border-r border-dashed border-line" />
+              </div>
+            ),
+          )}
+
+          <PriceFacts listings={allListings} eventName={eventName} />
         </div>
       </div>
     </div>

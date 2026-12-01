@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import type { CSSProperties } from 'react';
+import { Columns3 } from 'lucide-react';
 import type { InteractionState } from '../seatMap/behavior/visualState';
 import { resolveInteractionState } from '../seatMap/behavior/visualState';
 
@@ -15,6 +16,8 @@ interface PinProps {
   pressedColor?: string;
   defaultColor?: string;
   dealScore?: number;
+  /** In the comparison tray — the pill carries the compare glyph beside the price. */
+  isCompared?: boolean;
   seatViewUrl?: string;
   sectionLabel?: string;
   rowNumber?: number;
@@ -90,7 +93,7 @@ function resolvePinAppearance(params: {
   }
 }
 
-export const Pin = memo(function Pin({ price, x, y, isSelected, selectedColor = '#FFFFFF', isHovered, hoverColor = '#310C24', isPressed, pressedColor = '#FFFFFF', defaultColor = '#1a1a2e', dealScore, seatViewUrl, sectionLabel, rowNumber, useTransition, interactive }: PinProps) {
+export const Pin = memo(function Pin({ price, x, y, isSelected, selectedColor = '#FFFFFF', isHovered, hoverColor = '#310C24', isPressed, pressedColor = '#FFFFFF', defaultColor = '#1a1a2e', dealScore, isCompared, seatViewUrl, sectionLabel, rowNumber, useTransition, interactive }: PinProps) {
   const displayPrice = `$${Math.round(price / 100)}`;
   const pinState = resolveInteractionState({
     isAvailable: true,
@@ -147,6 +150,7 @@ export const Pin = memo(function Pin({ price, x, y, isSelected, selectedColor = 
           transition: useTransition ? 'background-color 200ms ease, color 200ms ease' : undefined,
         }}
       >
+        {isCompared && <Columns3 className="h-2.5 w-2.5 shrink-0" />}
         {showDealScore && (
           <span
             className="rounded-[2px] px-0.5 py-0.25 text-[8px] font-medium"

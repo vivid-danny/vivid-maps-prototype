@@ -7,8 +7,6 @@ interface TicketDetailHeaderProps {
   sectionLabel: string;
   layoutMode: LayoutMode;
   onBack: () => void;
-  /** Comparison model A only — model B adds from the listing card instead. */
-  compareEnabled: boolean;
   isCompared: boolean;
   comparedCount: number;
   isComparisonFull: boolean;
@@ -29,7 +27,6 @@ export function TicketDetailHeader({
   sectionLabel,
   layoutMode,
   onBack,
-  compareEnabled,
   isCompared,
   comparedCount,
   isComparisonFull,
@@ -58,39 +55,37 @@ export function TicketDetailHeader({
         <ArrowLeft className="h-4 w-4" />
       </button>
 
-      {compareEnabled && (
-        <div className="absolute right-4 top-4 flex items-center gap-2">
-          {comparedCount > 0 && (
-            <button
-              type="button"
-              onClick={onViewComparisons}
-              aria-label={`View all ${comparedCount} ${comparedCount === 1 ? 'comparison' : 'comparisons'}`}
-              title="View all comparisons"
-              className={`${CHIP} cursor-pointer bg-white text-ink hover:bg-surface-50`}
-            >
-              <Columns3 className="h-3.5 w-3.5" />
-              {comparedCount}
-            </button>
-          )}
+      <div className="absolute right-4 top-4 flex items-center gap-2">
+        {comparedCount > 0 && (
           <button
             type="button"
-            onClick={onToggleCompare}
-            disabled={isAtCapacity}
-            aria-pressed={isCompared}
-            title={isAtCapacity ? `You can compare up to ${MAX_COMPARISON} listings` : undefined}
-            className={`${CHIP} ${
-              isCompared
-                ? 'cursor-pointer bg-[#CE3197] text-white hover:bg-[#B72A86] active:bg-[#A02475]'
-                : isAtCapacity
-                  ? 'cursor-not-allowed bg-white text-ink-muted opacity-70'
-                  : 'cursor-pointer bg-white text-ink hover:bg-surface-50'
-            }`}
+            onClick={onViewComparisons}
+            aria-label={`View all ${comparedCount} ${comparedCount === 1 ? 'comparison' : 'comparisons'}`}
+            title="View all comparisons"
+            className={`${CHIP} cursor-pointer bg-white text-ink hover:bg-surface-50`}
           >
-            {isCompared ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-            {isCompared ? 'Added' : 'Compare'}
+            <Columns3 className="h-3.5 w-3.5" />
+            {comparedCount}
           </button>
-        </div>
-      )}
+        )}
+        <button
+          type="button"
+          onClick={onToggleCompare}
+          disabled={isAtCapacity}
+          aria-pressed={isCompared}
+          title={isAtCapacity ? `You can compare up to ${MAX_COMPARISON} listings` : undefined}
+          className={`${CHIP} ${
+            isCompared
+              ? 'cursor-pointer bg-[#CE3197] text-white hover:bg-[#B72A86] active:bg-[#A02475]'
+              : isAtCapacity
+                ? 'cursor-not-allowed bg-white text-ink-muted opacity-70'
+                : 'cursor-pointer bg-white text-ink hover:bg-surface-50'
+          }`}
+        >
+          {isCompared ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+          {isCompared ? 'Added' : 'Compare'}
+        </button>
+      </div>
     </div>
   );
 }

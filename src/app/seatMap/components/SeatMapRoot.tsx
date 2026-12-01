@@ -8,9 +8,7 @@ import { FilterChips } from '../../components/chrome/FilterChips';
 import { FilterSheet } from '../../components/chrome/FilterSheet';
 import { Icon } from '../../components/chrome/Icon';
 import { TicketDetail } from '../../components/ticketDetail/TicketDetail';
-import { ComparisonTiles } from '../../components/comparison/ComparisonTiles';
 import { ComparisonView } from '../../components/comparison/ComparisonView';
-import { ComparisonRow } from '../../components/comparison/ComparisonRow';
 import { createDefaultSeatMapConfig } from '../config/defaults';
 import { getDealColor, getZoneColor, THEMES } from '../config/themes';
 import { useSeatMapConfig } from '../state/useSeatMapConfig';
@@ -52,7 +50,6 @@ export function SeatMapRoot() {
     ...(INITIAL_URL_PARAMS.zoomedDisplay ? { zoomedDisplay: INITIAL_URL_PARAMS.zoomedDisplay } : {}),
     ...(INITIAL_URL_PARAMS.theme ? { theme: INITIAL_URL_PARAMS.theme, seatColors: THEMES[INITIAL_URL_PARAMS.theme] } : {}),
     ...(INITIAL_URL_PARAMS.showConnectors !== undefined ? { showConnectors: INITIAL_URL_PARAMS.showConnectors } : {}),
-    ...(INITIAL_URL_PARAMS.comparisonModel ? { comparisonModel: INITIAL_URL_PARAMS.comparisonModel } : {}),
   }), []);
   const { config, updateConfig, resetConfig: rawResetConfig } = useSeatMapConfig({
     initialConfig: startupConfig,
@@ -76,9 +73,8 @@ export function SeatMapRoot() {
       zoomedDisplay: config.zoomedDisplay,
       theme: config.theme,
       showConnectors: config.showConnectors,
-      comparisonModel: config.comparisonModel,
     });
-  }, [config.initialDisplay, config.zoomedDisplay, config.theme, config.showConnectors, config.comparisonModel]);
+  }, [config.initialDisplay, config.zoomedDisplay, config.theme, config.showConnectors]);
 
   const handleMapReady = useCallback((map: MaplibreMap) => {
     mapInstanceRef.current = map;
@@ -145,8 +141,7 @@ export function SeatMapRoot() {
     setCurrentScale,
     navigateFn,
   });
-  const comparison = useComparison(viewState.listings, config.comparisonModel);
-  const isCompareModelB = config.comparisonModel === 'b';
+  const comparison = useComparison(viewState.listings);
   const { resetViewState } = viewState;
   const hasActiveSelection = !!(
     viewState.selection.sectionId
@@ -336,14 +331,9 @@ export function SeatMapRoot() {
                   <FilterChips
                     quantityFilter={viewState.quantityFilter}
                     onQuantityFilterChange={viewState.setQuantityFilter}
+                    comparedCount={comparison.comparedCount}
+                    onOpenComparison={comparison.openComparison}
                   />
-                  {isCompareModelB && (
-                    <ComparisonRow
-                      listings={comparison.comparedListings}
-                      layoutMode={layoutMode}
-                      onOpen={comparison.openComparison}
-                    />
-                  )}
                 </div>
                 <ListingsPanel
                   className="flex-1 min-h-0 w-full"
@@ -356,10 +346,6 @@ export function SeatMapRoot() {
                   onSelectListing={viewState.handleSelectFromPanel}
                   onHoverListing={viewState.handleHoverFromPanel}
                   disableHover={isMobile}
-                  compareEnabled={isCompareModelB}
-                  comparedIds={comparison.comparedIds}
-                  isComparisonFull={comparison.isComparisonFull}
-                  onToggleCompare={comparison.handleToggleCompare}
                 />
                 {showDetailOverlay && detailListing && (
                   <div
@@ -377,7 +363,6 @@ export function SeatMapRoot() {
                         layoutMode={layoutMode}
                         initialQuantity={viewState.quantityFilter}
                         onBack={viewState.handleBackToListings}
-                        compareEnabled={!isCompareModelB}
                         isCompared={!!detailListingId && comparison.isCompared(detailListingId)}
                         comparedCount={comparison.comparedCount}
                         isComparisonFull={comparison.isComparisonFull}
@@ -435,15 +420,9 @@ export function SeatMapRoot() {
                   onMapReady={handleMapReady}
                   filteredListingsBySection={viewState.listingsBySection}
                   filteredPinsBySection={viewState.pinsBySection}
+                  comparedListingIds={comparison.comparedIds}
                 />
               </Suspense>
-              {!isCompareModelB && (
-                <ComparisonTiles
-                  listings={comparison.comparedListings}
-                  isMobile={isMobile}
-                  onOpen={comparison.openComparison}
-                />
-              )}
               {isMobile && (
                 <div
                   aria-hidden
@@ -508,14 +487,9 @@ export function SeatMapRoot() {
                   onQuantityFilterChange={viewState.setQuantityFilter}
                   onOpenFilters={() => setIsFilterSheetOpen(true)}
                   isFiltersOpen={isFilterSheetOpen}
+                  comparedCount={comparison.comparedCount}
+                  onOpenComparison={comparison.openComparison}
                 />
-                {isCompareModelB && (
-                  <ComparisonRow
-                    listings={comparison.comparedListings}
-                    layoutMode={layoutMode}
-                    onOpen={comparison.openComparison}
-                  />
-                )}
               </div>
               <div className="flex-1 min-h-0 relative overflow-hidden px-3">
                 <ListingsPanel
@@ -531,10 +505,6 @@ export function SeatMapRoot() {
                   onHoverListing={viewState.handleHoverFromPanel}
                   disableHover={isMobile}
                   onPolePosition={viewState.handlePolePosition}
-                  compareEnabled={isCompareModelB}
-                  comparedIds={comparison.comparedIds}
-                  isComparisonFull={comparison.isComparisonFull}
-                  onToggleCompare={comparison.handleToggleCompare}
                 />
               </div>
             </div>
@@ -557,7 +527,6 @@ export function SeatMapRoot() {
                   layoutMode={layoutMode}
                   initialQuantity={viewState.quantityFilter}
                   onBack={viewState.handleBackToListings}
-                  compareEnabled={!isCompareModelB}
                   isCompared={!!detailListingId && comparison.isCompared(detailListingId)}
                   comparedCount={comparison.comparedCount}
                   isComparisonFull={comparison.isComparisonFull}
@@ -586,6 +555,9 @@ export function SeatMapRoot() {
       <ComparisonView
         isOpen={comparison.isComparisonOpen}
         listings={comparison.comparedListings}
+        allListings={model.listings}
+        eventName={model.eventInfo.eventName}
+        zoneColorBySectionId={zoneColorBySectionId}
         layoutMode={layoutMode}
         onClose={comparison.closeComparison}
         onRemove={comparison.handleRemoveFromComparison}

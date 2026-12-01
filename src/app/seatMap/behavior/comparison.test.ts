@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Listing } from '../model/types';
 import {
+  getPriceStats,
   MAX_COMPARISON,
   reconcileComparison,
   removeFromComparison,
@@ -8,7 +9,7 @@ import {
   toggleComparison,
 } from './comparison';
 
-function createListing(listingId: string): Listing {
+function createListing(listingId: string, price = 10000): Listing {
   return {
     listingId,
     sectionId: '214',
@@ -16,7 +17,7 @@ function createListing(listingId: string): Listing {
     rowId: null,
     rowNumber: null,
     seatIds: [],
-    price: 10000,
+    price,
     seatViewUrl: 'seat-view.png',
     perks: [],
     dealScore: 5.5,
@@ -28,6 +29,11 @@ function createListing(listingId: string): Listing {
       description: 'Transferred to your phone',
     },
   };
+}
+
+/** A comparison holding the maximum number of listings. */
+function atCapacity(): string[] {
+  return Array.from({ length: MAX_COMPARISON }, (_, i) => `id-${i}`);
 }
 
 describe('toggleComparison', () => {
@@ -45,12 +51,14 @@ describe('toggleComparison', () => {
   });
 
   it(`refuses to add past ${MAX_COMPARISON} listings`, () => {
-    const full = ['a', 'b', 'c'];
-    expect(toggleComparison(full, 'd')).toBe(full);
+    const full = atCapacity();
+    expect(toggleComparison(full, 'overflow')).toBe(full);
   });
 
   it('still allows removal when at capacity', () => {
-    expect(toggleComparison(['a', 'b', 'c'], 'b')).toEqual(['a', 'c']);
+    const full = atCapacity();
+    const removed = toggleComparison(full, full[1]!);
+    expect(removed).toEqual(full.filter((id) => id !== full[1]));
   });
 });
 
@@ -93,5 +101,29 @@ describe('resolveComparedListings', () => {
   it('skips ids with no matching listing', () => {
     const resolved = resolveComparedListings(['a', 'missing'], [createListing('a')]);
     expect(resolved.map((l) => l.listingId)).toEqual(['a']);
+  });
+});
+
+describe('getPriceStats', () => {
+  it('returns null for an empty set', () => {
+    expect(getPriceStats([])).toBeNull();
+  });
+
+  it('reports the single price as both lowest and average', () => {
+    expect(getPriceStats([createListing('a', 7250)])).toEqual({ lowest: 7250, average: 7250 });
+  });
+
+  it('reports the minimum and the mean across the set', () => {
+    const listings = [
+      createListing('a', 12000),
+      createListing('b', 2800),
+      createListing('c', 5600),
+    ];
+    expect(getPriceStats(listings)).toEqual({ lowest: 2800, average: 6800 });
+  });
+
+  it('rounds a fractional mean to the nearest cent', () => {
+    const listings = [createListing('a', 100), createListing('b', 101)];
+    expect(getPriceStats(listings)?.average).toBe(101);
   });
 });

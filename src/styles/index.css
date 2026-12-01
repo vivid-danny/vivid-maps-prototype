@@ -78,11 +78,6 @@
 
 /* ─── Comparison Tray + View ─────────────────────────────────── */
 
-@keyframes compareTileIn {
-  from { opacity: 0; transform: scale(0.8) translateY(8px); }
-  to   { opacity: 1; transform: scale(1) translateY(0); }
-}
-
 @keyframes compareSheetIn {
   from { transform: translateY(100%); }
   to   { transform: translateY(0); }
@@ -93,14 +88,15 @@
   to   { transform: translateY(100%); }
 }
 
-@keyframes compareModalIn {
-  from { opacity: 0; transform: scale(0.96) translateY(8px); }
-  to   { opacity: 1; transform: scale(1) translateY(0); }
+/* Desktop: the tray slides in from the right, matching the detail panel's motion. */
+@keyframes comparePanelIn {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); }
 }
 
-@keyframes compareModalOut {
-  from { opacity: 1; transform: scale(1) translateY(0); }
-  to   { opacity: 0; transform: scale(0.96) translateY(8px); }
+@keyframes comparePanelOut {
+  from { transform: translateX(0); }
+  to   { transform: translateX(100%); }
 }
 
 @keyframes compareBackdropIn {
@@ -113,24 +109,6 @@
   to   { opacity: 0; }
 }
 
-@keyframes compareRowIn {
-  from { opacity: 0; transform: translateY(-6px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.compare-tile {
-  animation: compareTileIn 200ms var(--detail-slide-easing-in) backwards;
-}
-
-.compare-row {
-  animation: compareRowIn 220ms var(--detail-slide-easing-in) backwards;
-}
-
-/* Mobile: fade the trailing edge so a clipped chip reads as "scrolls" rather than "broken" */
-.compare-row__scroller {
-  mask-image: linear-gradient(to right, black calc(100% - 20px), transparent 100%);
-}
-
 .compare-sheet--entering {
   animation: compareSheetIn var(--detail-slide-duration) var(--detail-slide-easing-in) forwards;
 }
@@ -138,11 +116,14 @@
   animation: compareSheetOut var(--detail-slide-duration) var(--detail-slide-easing-out) forwards;
 }
 
-.compare-modal--entering {
-  animation: compareModalIn 200ms var(--detail-slide-easing-in) forwards;
+.compare-panel--entering {
+  animation: comparePanelIn var(--detail-slide-duration) var(--detail-slide-easing-in) forwards;
 }
-.compare-modal--exiting {
-  animation: compareModalOut 180ms var(--detail-slide-easing-out) forwards;
+.compare-panel--open {
+  transform: translateX(0);
+}
+.compare-panel--exiting {
+  animation: comparePanelOut var(--detail-slide-duration) var(--detail-slide-easing-out) forwards;
 }
 
 .compare-backdrop--entering {

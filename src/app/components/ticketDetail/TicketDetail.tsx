@@ -16,7 +16,6 @@ interface TicketDetailProps {
   onBack: () => void;
   /** Returns to the list with this listing's section selected. */
   onSeeAllInSection?: () => void;
-  compareEnabled: boolean;
   isCompared: boolean;
   comparedCount: number;
   isComparisonFull: boolean;
@@ -32,7 +31,6 @@ export function TicketDetail({
   initialQuantity,
   onBack,
   onSeeAllInSection,
-  compareEnabled,
   isCompared,
   comparedCount,
   isComparisonFull,
@@ -50,7 +48,6 @@ export function TicketDetail({
           sectionLabel={listing.sectionLabel}
           layoutMode={layoutMode}
           onBack={onBack}
-          compareEnabled={compareEnabled}
           isCompared={isCompared}
           comparedCount={comparedCount}
           isComparisonFull={isComparisonFull}

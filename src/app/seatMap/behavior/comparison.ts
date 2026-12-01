@@ -1,7 +1,8 @@
 import type { Listing } from '../model/types';
 
-// Maximum listings a buyer can hold in the comparison tray at once.
-export const MAX_COMPARISON = 3;
+// Maximum listings a buyer can hold in the comparison tray at once. The tray shows a
+// dotted placeholder for every slot still free, so this also sets how many it renders.
+export const MAX_COMPARISON = 5;
 
 // Toggle a listing in the comparison tray. Adding past MAX_COMPARISON is a no-op;
 // the UI disables the Compare button at that point, this is the safety net.
@@ -34,4 +35,25 @@ export function resolveComparedListings(ids: string[], listings: Listing[]): Lis
   return ids
     .map((id) => byId.get(id))
     .filter((listing): listing is Listing => listing !== undefined);
+}
+
+export interface PriceStats {
+  /** Cheapest per-ticket price in the set, in cents. */
+  lowest: number;
+  /** Mean per-ticket price in the set, in cents, rounded to the nearest cent. */
+  average: number;
+}
+
+// Market context for the comparison tray: how the buyer's picks sit against the
+// event as a whole. Returns null for an empty set so the caller renders nothing
+// rather than "$0".
+export function getPriceStats(listings: Listing[]): PriceStats | null {
+  if (listings.length === 0) return null;
+  let lowest = Infinity;
+  let total = 0;
+  for (const listing of listings) {
+    if (listing.price < lowest) lowest = listing.price;
+    total += listing.price;
+  }
+  return { lowest, average: Math.round(total / listings.length) };
 }
