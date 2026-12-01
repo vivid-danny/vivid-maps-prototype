@@ -64,11 +64,12 @@ export const SEAT_MUTED_LAYERS = [LAYER_SEAT_MUTED_OVERLAY, LAYER_SEAT_CONNECTOR
 // Zoom thresholds calibrated for synthetic lat/lng (~0,0) coordinates.
 // Prototype zoom ≈ production zoom + 8 (production uses 6-12 range).
 // Initial venue fit lands at ~z12.0–12.7 on desktop and ~z10.4 on mobile, so thresholds
-// stay comfortably above the default view.
-export const SECTION_ZOOM_MAX = 14;  // sections fade out above this
-export const ROW_ZOOM_MIN = 14;      // rows fade in above this
-export const ROW_ZOOM_MAX = 17;      // rows fade out above this (unused currently)
-export const SEAT_ZOOM_MIN = 16;     // seats appear above this
+// stay just above the default view — detail engages after a short zoom in.
+// ROW_ZOOM_MIN also anchors the seat/connector size ramps in createStyle.ts.
+export const SECTION_ZOOM_MAX = 13;  // sections fade out above this
+export const ROW_ZOOM_MIN = 13;      // rows fade in above this
+export const ROW_ZOOM_MAX = 16;      // rows fade out above this (unused currently)
+export const SEAT_ZOOM_MIN = 15;     // seats appear above this
 
 /**
  * Production DEFAULT_COLORS (mobile: Mapbox/constants.ts)
