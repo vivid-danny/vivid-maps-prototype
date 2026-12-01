@@ -30,6 +30,14 @@ interface PinProps {
   interactive?: boolean;
 }
 
+/**
+ * Vivid pink, the brand primary. A compared listing's pin wears it in its default state
+ * so the seats the buyer is weighing read as theirs at a glance; hover, pressed and
+ * selected keep their usual treatment so the interaction states still mean what they
+ * mean everywhere else.
+ */
+const COMPARED_PIN_COLOR = '#CE3197';
+
 interface PinAppearance {
   backgroundColor: string;
   textColor: string;
@@ -48,8 +56,9 @@ function resolvePinAppearance(params: {
   selectedColor: string;
   seatViewUrl?: string;
   useTransition?: boolean;
+  isCompared?: boolean;
 }): PinAppearance {
-  const { pinState, defaultColor, hoverColor, pressedColor, selectedColor, seatViewUrl, useTransition } = params;
+  const { pinState, defaultColor, hoverColor, pressedColor, selectedColor, seatViewUrl, useTransition, isCompared } = params;
 
   switch (pinState) {
     case 'selected':
@@ -83,7 +92,7 @@ function resolvePinAppearance(params: {
       };
     default:
       return {
-        backgroundColor: defaultColor,
+        backgroundColor: isCompared ? COMPARED_PIN_COLOR : defaultColor,
         textColor: '#FFFFFF',
         pinMultiplier: 1.25,
         zIndex: 10,
@@ -109,8 +118,10 @@ export const Pin = memo(function Pin({ price, x, y, isSelected, selectedColor = 
     selectedColor,
     seatViewUrl,
     useTransition,
+    isCompared,
   });
-  const showDealScore = dealScore !== undefined && dealScore >= 6.0;
+  // The compare glyph takes the badge slot outright — two markers in one pill is noise.
+  const showDealScore = !isCompared && dealScore !== undefined && dealScore >= 6.0;
   const seatViewLabel = rowNumber === undefined
     ? `Section ${sectionLabel}`
     : `Section ${sectionLabel}, Row ${rowNumber}`;
