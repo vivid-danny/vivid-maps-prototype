@@ -46,16 +46,18 @@ export function DetailRow({
 export function DetailSection({
   label,
   collapsible = false,
+  divider = true,
   children,
 }: {
   label?: string;
   collapsible?: boolean;
+  divider?: boolean;
   children: React.ReactNode;
 }) {
   const [isOpen, setIsOpen] = useState(true);
 
   return (
-    <section className="border-t border-line-thin px-4 py-4">
+    <section className={`px-4 py-4 ${divider ? 'border-t border-line-thin' : ''}`}>
       {label &&
         (collapsible ? (
           <button

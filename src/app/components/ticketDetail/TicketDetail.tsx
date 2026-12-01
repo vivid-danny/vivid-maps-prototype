@@ -54,7 +54,11 @@ export function TicketDetail({
           onToggleCompare={onToggleCompare}
           onViewComparisons={onViewComparisons}
         />
-        <TicketDetailInfo listing={listing} onSeeAllInSection={onSeeAllInSection} />
+        <TicketDetailInfo
+          listing={listing}
+          onSeeAllInSection={onSeeAllInSection}
+          layoutMode={layoutMode}
+        />
         {!isMobile && (
           <TicketDetailCheckout
             quantityAvailable={listing.quantityAvailable}
@@ -62,7 +66,7 @@ export function TicketDetail({
             className="px-4 pt-4"
           />
         )}
-        <TicketDetailEventInfo eventInfo={eventInfo} />
+        <TicketDetailEventInfo eventInfo={eventInfo} divider={isMobile} />
         <TicketDetailDelivery delivery={listing.delivery} />
         <TicketDetailPerks listing={listing} perks={listing.perks} />
         {listing.quantityAvailable > 1 && (

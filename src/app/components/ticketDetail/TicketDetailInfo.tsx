@@ -8,6 +8,8 @@ interface TicketDetailInfoProps {
   listing: Listing;
   /** Returns to the list with this listing's section selected. */
   onSeeAllInSection?: () => void;
+  /** Mobile adds 8px under the block so the gap to the event section reads as 24px. */
+  layoutMode?: 'desktop' | 'mobile';
 }
 
 function formatSeatNumbers(seatIds: string[]): string | null {
@@ -31,11 +33,16 @@ function formatSeatNumbers(seatIds: string[]): string | null {
 }
 
 /**
- * The block under the photo: deal pill, section name, row line, section link and
- * the price column. Production reserves the left of the pill row for a pink
- * scarcity badge; the prototype has no scarcity data, so that slot stays empty.
+ * The block under the photo: section name, row line, section link and a right
+ * column holding the deal pill over the price. The pill sits in the right
+ * column so the section heading top-aligns with it instead of starting a row
+ * lower.
  */
-export function TicketDetailInfo({ listing, onSeeAllInSection }: TicketDetailInfoProps) {
+export function TicketDetailInfo({
+  listing,
+  onSeeAllInSection,
+  layoutMode = 'desktop',
+}: TicketDetailInfoProps) {
   const formattedSeatNumbers = listing.isUnmapped ? null : formatSeatNumbers(listing.seatIds);
   const rowParts = [
     listing.rowNumber === null ? null : `Row ${listing.rowNumber}`,
@@ -45,12 +52,7 @@ export function TicketDetailInfo({ listing, onSeeAllInSection }: TicketDetailInf
   const isSuperSeller = listing.perks.includes('super_seller');
 
   return (
-    <div className="flex flex-col gap-1 px-4 pt-4">
-      <div className="flex min-h-[18px] items-start justify-between gap-2">
-        <span />
-        <DealScorePill score={listing.dealScore} />
-      </div>
-
+    <div className={`flex flex-col px-4 pt-4 ${layoutMode === 'mobile' ? 'pb-2' : ''}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="text-[18px] font-bold leading-[22.5px] text-ink">
@@ -77,7 +79,8 @@ export function TicketDetailInfo({ listing, onSeeAllInSection }: TicketDetailInf
           )}
         </div>
 
-        <div className="shrink-0 text-right">
+        <div className="flex shrink-0 flex-col items-end text-right">
+          <DealScorePill score={listing.dealScore} />
           <p className="text-caption font-normal text-ink-secondary">Fees Incl.</p>
           <p className="text-[20px] font-bold leading-[25px] text-ink">
             {formatPrice(listing.price)}
