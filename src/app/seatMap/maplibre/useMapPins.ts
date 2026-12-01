@@ -349,8 +349,6 @@ export function useMapPins({
   })).current;
 
   const comparedIdSet = useMemo(() => new Set(comparedListingIds), [comparedListingIds]);
-  const comparedIdSetRef = useRef(comparedIdSet);
-  comparedIdSetRef.current = comparedIdSet;
 
   // basePins: computes the static set of pins (no hover state).
   // Rebuilds only when model/displayMode/selection changes — NOT on hover transitions.
@@ -658,7 +656,7 @@ export function useMapPins({
             const hoverPinData: PinRenderData = {
               listingId: HOVER_PIN_ID, lngLat, sectionId: hoverState.sectionId!,
               listing: cheapest, isHovered: true, isSelected: false,
-              isCompared: comparedIdSetRef.current.has(cheapest.listingId),
+              isCompared: comparedIdSet.has(cheapest.listingId),
             };
             pinDataRef.current.set(HOVER_PIN_ID, hoverPinData);
             upsertHoverPinMarker({
@@ -693,7 +691,7 @@ export function useMapPins({
             listing: hoveredPanelOnlyListing,
             isHovered: true,
             isSelected: false,
-            isCompared: comparedIdSetRef.current.has(hoveredPanelOnlyListing.listingId),
+            isCompared: comparedIdSet.has(hoveredPanelOnlyListing.listingId),
           };
           pinDataRef.current.set(HOVER_PIN_ID, hoverPinData);
           upsertHoverPinMarker({
@@ -731,7 +729,7 @@ export function useMapPins({
             const hoverPinData: PinRenderData = {
               listingId: HOVER_PIN_ID, lngLat, sectionId: hoverState.sectionId!,
               listing: cheapest, isHovered: true, isSelected: false,
-              isCompared: comparedIdSetRef.current.has(cheapest.listingId),
+              isCompared: comparedIdSet.has(cheapest.listingId),
             };
             pinDataRef.current.set(HOVER_PIN_ID, hoverPinData);
             upsertHoverPinMarker({
@@ -766,7 +764,7 @@ export function useMapPins({
             listing: hoveredPanelOnlyListing,
             isHovered: true,
             isSelected: false,
-            isCompared: comparedIdSetRef.current.has(hoveredPanelOnlyListing.listingId),
+            isCompared: comparedIdSet.has(hoveredPanelOnlyListing.listingId),
           };
           pinDataRef.current.set(HOVER_PIN_ID, hoverPinData);
           upsertHoverPinMarker({
@@ -802,7 +800,7 @@ export function useMapPins({
             listing: hoveredListing,
             isHovered: true,
             isSelected: false,
-            isCompared: comparedIdSetRef.current.has(hoveredListing.listingId),
+            isCompared: comparedIdSet.has(hoveredListing.listingId),
           };
           pinDataRef.current.set(HOVER_PIN_ID, hoverPinData);
           upsertHoverPinMarker({
@@ -886,9 +884,14 @@ export function useMapPins({
   // Remove all markers on unmount
   useEffect(() => {
     return () => {
+      // Defer root.unmount() to avoid "synchronously unmount during render" warning —
+      // same reason as every other unmount site in this file. A cleanup can run while
+      // React is mid-render (a parent unmounting, a Suspense boundary re-suspending),
+      // and unmounting these per-marker roots synchronously from there races the
+      // in-flight render.
       for (const { marker, root } of markersRef.current.values()) {
         marker.remove();
-        root.unmount();
+        setTimeout(() => root.unmount(), 0);
       }
       markersRef.current.clear();
     };
