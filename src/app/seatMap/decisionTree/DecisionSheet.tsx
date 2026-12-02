@@ -8,14 +8,11 @@ type SheetPhase = 'closed' | 'entering' | 'open' | 'exiting';
 interface DecisionSheetProps {
   isOpen: boolean;
   selection: DecisionSelection;
-  streamingText: string | null;
-  isStreaming: boolean;
   matchCount: number;
   hasActiveQuestion: boolean;
   onLevel0Select: (questionId: DecisionQuestionId | null) => void;
   onLevel1Select: (followUpId: FollowUpId | null) => void;
   onBackToLevel0: () => void;
-  onSomethingElseSubmit: (text: string) => void;
   onClose: () => void;
 }
 
@@ -31,14 +28,11 @@ interface DecisionSheetProps {
 export function DecisionSheet({
   isOpen,
   selection,
-  streamingText,
-  isStreaming,
   matchCount,
   hasActiveQuestion,
   onLevel0Select,
   onLevel1Select,
   onBackToLevel0,
-  onSomethingElseSubmit,
   onClose,
 }: DecisionSheetProps) {
   const [phase, setPhase] = useState<SheetPhase>('closed');
@@ -105,12 +99,9 @@ export function DecisionSheet({
         <div className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4">
           <DecisionChips
             selection={selection}
-            streamingText={streamingText}
-            isStreaming={isStreaming}
             onLevel0Select={onLevel0Select}
             onLevel1Select={onLevel1Select}
             onBackToLevel0={onBackToLevel0}
-            onSomethingElseSubmit={onSomethingElseSubmit}
           />
         </div>
 

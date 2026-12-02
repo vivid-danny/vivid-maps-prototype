@@ -7,12 +7,9 @@ export const DECISION_PANEL_WIDTH = 340;
 interface DecisionPanelProps {
   isOpen: boolean;
   selection: DecisionSelection;
-  streamingText: string | null;
-  isStreaming: boolean;
   onLevel0Select: (questionId: DecisionQuestionId | null) => void;
   onLevel1Select: (followUpId: FollowUpId | null) => void;
   onBackToLevel0: () => void;
-  onSomethingElseSubmit: (text: string) => void;
   /** Fired when the width transition settles, so MapLibre can repaint. */
   onTransitionSettled: () => void;
 }
@@ -29,12 +26,9 @@ interface DecisionPanelProps {
 export function DecisionPanel({
   isOpen,
   selection,
-  streamingText,
-  isStreaming,
   onLevel0Select,
   onLevel1Select,
   onBackToLevel0,
-  onSomethingElseSubmit,
   onTransitionSettled,
 }: DecisionPanelProps) {
   return (
@@ -60,12 +54,9 @@ export function DecisionPanel({
             <div className="no-scrollbar h-full overflow-y-auto rounded-lg bg-white p-4">
               <DecisionChips
                 selection={selection}
-                streamingText={streamingText}
-                isStreaming={isStreaming}
                 onLevel0Select={onLevel0Select}
                 onLevel1Select={onLevel1Select}
                 onBackToLevel0={onBackToLevel0}
-                onSomethingElseSubmit={onSomethingElseSubmit}
               />
             </div>
           </motion.div>

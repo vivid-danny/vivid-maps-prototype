@@ -6,7 +6,6 @@ export type ComparisonModel = 'a' | 'b' | 'off';
 export type DecisionQuestionId =
   | 'best-deal'
   | 'best-view'
-  | 'fewest-fees'
   | 'premium-perks'
   | 'selling-fast';
 

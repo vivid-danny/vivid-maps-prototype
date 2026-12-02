@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DECISION_QUESTION_BY_ID, STREAMING_RESPONSES, getFollowUp, matchTextToQuestion } from './tree';
+import { DECISION_QUESTION_BY_ID, getFollowUp } from './tree';
 import { decisionPredicates, resolveRecommendedCount } from './ranking';
 import type { DecisionQuestionId, DecisionSelection, FollowUpId } from './types';
 
 /** Beats, in ms. The question takes longer than the follow-up — it does more work. */
 const LEVEL_0_BEAT = 600;
 const LEVEL_1_BEAT = 400;
-const CHAR_INTERVAL = 25;
-const POST_STREAM_PAUSE = 800;
 
 const EMPTY_SELECTION: DecisionSelection = { level0: null, level1: null };
 
@@ -22,8 +20,6 @@ export function useDecisionTree(enabled: boolean) {
   const [selection, setSelection] = useState<DecisionSelection>(EMPTY_SELECTION);
   const [displayed, setDisplayed] = useState<DecisionSelection>(EMPTY_SELECTION);
   const [isLoading, setIsLoading] = useState(false);
-  const [streamingText, setStreamingText] = useState<string | null>(null);
-  const [isStreaming, setIsStreaming] = useState(false);
 
   // Handlers decide against the live selection without re-entering a state
   // updater — a side effect inside one would double-schedule under StrictMode.
@@ -49,8 +45,6 @@ export function useDecisionTree(enabled: boolean) {
     setSelection(EMPTY_SELECTION);
     setDisplayed(EMPTY_SELECTION);
     setIsLoading(false);
-    setStreamingText(null);
-    setIsStreaming(false);
   }, [clearTimers]);
 
   // Switching away from model B leaves nothing of model B behind.
@@ -84,8 +78,6 @@ export function useDecisionTree(enabled: boolean) {
   const selectLevel0 = useCallback(
     (questionId: DecisionQuestionId | null) => {
       clearTimers();
-      setStreamingText(null);
-      setIsStreaming(false);
 
       const isDeselect = questionId === null || questionId === selectionRef.current.level0;
       if (isDeselect) {
@@ -132,45 +124,7 @@ export function useDecisionTree(enabled: boolean) {
     setSelection(EMPTY_SELECTION);
     setDisplayed(EMPTY_SELECTION);
     setIsLoading(false);
-    setStreamingText(null);
-    setIsStreaming(false);
   }, [clearTimers]);
-
-  /**
-   * Free text is keyword-matched to a question, then the canned answer types out
-   * a character at a time before the results land. The typing is the only thing
-   * standing in for work the prototype never does.
-   */
-  const submitSomethingElse = useCallback(
-    (text: string) => {
-      clearTimers();
-      const questionId = matchTextToQuestion(text);
-      const response = STREAMING_RESPONSES[questionId];
-
-      setStreamingText('');
-      setIsStreaming(true);
-      setSelection({ level0: questionId, level1: null });
-      setDisplayed(EMPTY_SELECTION);
-      setIsLoading(false);
-
-      let charIndex = 0;
-      const typeNext = () => {
-        if (charIndex < response.length) {
-          charIndex += 1;
-          setStreamingText(response.slice(0, charIndex));
-          schedule(typeNext, CHAR_INTERVAL);
-          return;
-        }
-        setIsStreaming(false);
-        schedule(() => {
-          setStreamingText(null);
-          setDisplayed({ level0: questionId, level1: null });
-        }, POST_STREAM_PAUSE);
-      };
-      typeNext();
-    },
-    [clearTimers, schedule],
-  );
 
   const question = displayed.level0 ? DECISION_QUESTION_BY_ID[displayed.level0] : null;
   const followUp = getFollowUp(displayed.level0, displayed.level1);
@@ -190,12 +144,9 @@ export function useDecisionTree(enabled: boolean) {
     /** What the list is showing — drives results. */
     displayed,
     isLoading,
-    streamingText,
-    isStreaming,
     selectLevel0,
     selectLevel1,
     backToLevel0,
-    submitSomethingElse,
     question,
     followUp,
     predicates,

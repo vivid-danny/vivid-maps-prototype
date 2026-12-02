@@ -3,7 +3,6 @@ import {
   BadgePercent,
   Eye,
   Flame,
-  Receipt,
   Star,
   Ticket,
   Users,
@@ -17,12 +16,11 @@ import type { DecisionQuestion, DecisionQuestionId, FollowUpChip } from './types
  * are deliberately provisional — the interaction is what's being evaluated here,
  * not the copy or the thresholds. Expect both to be rewritten.
  *
- * Prices and fees are cents, matching `Listing`.
+ * Prices are cents, matching `Listing`.
  */
 
 const UNDER_75 = 7_500;
 const UNDER_150 = 15_000;
-const LOW_FEE = 1_200;
 
 const perkCount = (listing: Listing) => listing.perks.length;
 
@@ -52,14 +50,6 @@ const frontOfSection: FollowUpChip = {
   label: 'Front of section',
   icon: Eye,
   filter: (l) => l.perks.includes('front_of_section') || rowDepth(l) <= 2,
-  recommendedCount: 3,
-};
-
-const lowFees: FollowUpChip = {
-  id: 'low-fees',
-  label: 'Low fees',
-  icon: Receipt,
-  filter: (l) => l.feePerTicket <= LOW_FEE,
   recommendedCount: 3,
 };
 
@@ -94,7 +84,7 @@ export const DECISION_QUESTIONS: DecisionQuestion[] = [
       rank === 0
         ? `Best value on the map — ${l.dealScore.toFixed(1)} deal score at ${formatPrice(l.price)}.`
         : `Strong value: ${l.dealScore.toFixed(1)} deal score at ${formatPrice(l.price)}.`,
-    followUps: [underSeventyFive, underOneFifty, lowFees, sitsTogether],
+    followUps: [underSeventyFive, underOneFifty, frontOfSection, sitsTogether],
   },
   {
     id: 'best-view',
@@ -110,17 +100,6 @@ export const DECISION_QUESTIONS: DecisionQuestion[] = [
         : `${where}, well forward in Section ${l.sectionLabel}.`;
     },
     followUps: [frontOfSection, underOneFifty, sitsTogether],
-  },
-  {
-    id: 'fewest-fees',
-    label: 'Which has the fewest fees?',
-    icon: Receipt,
-    description: 'Ranked by what lands on top of the ticket price at checkout.',
-    rank: (l) => -l.feePerTicket,
-    recommendedCount: 3,
-    reason: (l) =>
-      `${formatPrice(l.feePerTicket)} in fees — ${formatPrice(l.price + l.feePerTicket)} all in.`,
-    followUps: [lowFees, underOneFifty, instantDelivery],
   },
   {
     id: 'premium-perks',
@@ -164,52 +143,3 @@ export function getFollowUp(
   if (!questionId || !followUpId) return null;
   return DECISION_QUESTION_BY_ID[questionId]?.followUps.find((f) => f.id === followUpId) ?? null;
 }
-
-// --- "Something else…" free text ------------------------------------------------
-
-const KEYWORD_MAP: Array<{ keywords: string[]; questionId: DecisionQuestionId }> = [
-  {
-    keywords: ['deal', 'value', 'cheap', 'budget', 'affordable', 'worth', 'price', 'inexpensive'],
-    questionId: 'best-deal',
-  },
-  {
-    keywords: ['view', 'close', 'front', 'stage', 'see', 'sight', 'near'],
-    questionId: 'best-view',
-  },
-  {
-    keywords: ['fee', 'fees', 'all in', 'total', 'checkout', 'hidden', 'surcharge'],
-    questionId: 'fewest-fees',
-  },
-  {
-    keywords: ['perk', 'perks', 'vip', 'aisle', 'food', 'drink', 'premium', 'extras'],
-    questionId: 'premium-perks',
-  },
-  {
-    keywords: ['fast', 'soon', 'left', 'running out', 'sold out', 'hurry', 'last'],
-    questionId: 'selling-fast',
-  },
-];
-
-/** Keyword match, as the source prototype does it. Falls back to best value. */
-export function matchTextToQuestion(text: string): DecisionQuestionId {
-  const lower = text.toLowerCase();
-  for (const entry of KEYWORD_MAP) {
-    for (const keyword of entry.keywords) {
-      if (lower.includes(keyword)) return entry.questionId;
-    }
-  }
-  return 'best-deal';
-}
-
-export const STREAMING_RESPONSES: Record<DecisionQuestionId, string> = {
-  'best-deal':
-    "Good question. I weighed each listing's price against where it sits in the venue — here are the ones paying you back the most.",
-  'best-view':
-    "Sightlines it is. I'll bring the rows closest to the stage to the top so you can see what the view costs.",
-  'fewest-fees':
-    "Smart — the sticker price isn't the whole story. Let me rank these by what you'd actually pay at checkout.",
-  'premium-perks':
-    "Let's find the listings with something extra attached — aisle seats, front rows, food and drink included.",
-  'selling-fast':
-    "These are the thinnest listings left in the building. Let me pull them up before they're gone.",
-};

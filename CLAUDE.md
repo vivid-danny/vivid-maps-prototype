@@ -67,11 +67,12 @@ src/app/seatMap/mock/
 
 Model B (`src/app/seatMap/decisionTree/`):
 
-- `tree.ts` — the questions, their follow-ups and the free-text keyword matcher. **Placeholder
-  content**: which `Listing` fields each question keys off is provisional and expected to change.
+- `tree.ts` — the questions and their follow-ups. **Placeholder content**: which `Listing`
+  fields each question keys off is provisional and expected to change. There is deliberately
+  no free-text entry — the buyer only ever picks from the offered questions.
 - `ranking.ts` — pure filter-stack and ranking helpers, covered by `ranking.test.ts`.
   `recommendationReason` has no caller by design; see [DECISION_REASONS.md](./DECISION_REASONS.md).
-- `useDecisionTree.ts` — selection, the loading beats and the streaming answer.
+- `useDecisionTree.ts` — selection and the loading beats.
 - `DecisionPanel.tsx` (desktop) / `DecisionSheet.tsx` (mobile) / `DecisionChips.tsx` (shared).
 
 Important MapLibre files:

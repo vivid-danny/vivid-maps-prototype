@@ -381,12 +381,9 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
             <DecisionPanel
               isOpen={decision.isPanelOpen}
               selection={decision.selection}
-              streamingText={decision.streamingText}
-              isStreaming={decision.isStreaming}
               onLevel0Select={decision.selectLevel0}
               onLevel1Select={decision.selectLevel1}
               onBackToLevel0={decision.backToLevel0}
-              onSomethingElseSubmit={decision.submitSomethingElse}
               onTransitionSettled={handleDecisionPanelSettled}
             />
           )}
@@ -635,14 +632,11 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
         <DecisionSheet
           isOpen={decision.isPanelOpen}
           selection={decision.selection}
-          streamingText={decision.streamingText}
-          isStreaming={decision.isStreaming}
           matchCount={viewState.listings.length}
           hasActiveQuestion={decision.hasActiveQuestion}
           onLevel0Select={decision.selectLevel0}
           onLevel1Select={decision.selectLevel1}
           onBackToLevel0={decision.backToLevel0}
-          onSomethingElseSubmit={decision.submitSomethingElse}
           onClose={decision.hideShell}
         />
       )}

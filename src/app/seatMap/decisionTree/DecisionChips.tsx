@@ -1,17 +1,13 @@
-import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { MessageSquare, Sparkles, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { DECISION_QUESTIONS, DECISION_QUESTION_BY_ID } from './tree';
 import type { DecisionQuestionId, DecisionSelection, FollowUpId } from './types';
 
 interface DecisionChipsProps {
   selection: DecisionSelection;
-  streamingText: string | null;
-  isStreaming: boolean;
   onLevel0Select: (questionId: DecisionQuestionId | null) => void;
   onLevel1Select: (followUpId: FollowUpId | null) => void;
   onBackToLevel0: () => void;
-  onSomethingElseSubmit: (text: string) => void;
 }
 
 const CHIP_BASE =
@@ -26,60 +22,13 @@ const CHIP_ON = 'border-[#CE3197] bg-[#CE3197]';
  */
 export function DecisionChips({
   selection,
-  streamingText,
-  isStreaming,
   onLevel0Select,
   onLevel1Select,
   onBackToLevel0,
-  onSomethingElseSubmit,
 }: DecisionChipsProps) {
-  const [showCustomInput, setShowCustomInput] = useState(false);
-  const [customQuestion, setCustomQuestion] = useState('');
-
   const handleChipClick = (questionId: DecisionQuestionId) => {
     onLevel0Select(selection.level0 === questionId ? null : questionId);
-    setShowCustomInput(false);
   };
-
-  const handleSubmit = () => {
-    const trimmed = customQuestion.trim();
-    if (!trimmed) return;
-    onSomethingElseSubmit(trimmed);
-    setCustomQuestion('');
-    setShowCustomInput(false);
-  };
-
-  // Streaming view replaces the stack entirely while the answer types out.
-  if (streamingText !== null) {
-    return (
-      <div className="flex w-full flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <motion.div
-            animate={{ rotate: 360 }}
-            transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-            className="size-5"
-          >
-            <Sparkles className="size-full text-[#CE3197]" />
-          </motion.div>
-          <p className="text-[20px] font-bold leading-[25px] text-ink">Thinking…</p>
-        </div>
-        <div className="rounded-lg border-2 border-[#CE3197] bg-[#FEF9FD] px-3.5 py-3">
-          <p className="text-small font-normal leading-[21px] text-ink">
-            {streamingText}
-            {isStreaming && (
-              <motion.span
-                animate={{ opacity: [1, 0] }}
-                transition={{ duration: 0.6, repeat: Infinity, repeatType: 'reverse' }}
-                className="text-[#CE3197]"
-              >
-                |
-              </motion.span>
-            )}
-          </p>
-        </div>
-      </div>
-    );
-  }
 
   const isLevel1 = selection.level0 !== null;
   const selectedQuestion = selection.level0 ? DECISION_QUESTION_BY_ID[selection.level0] : null;
@@ -193,55 +142,6 @@ export function DecisionChips({
                 </button>
               );
             })}
-
-            <button
-              type="button"
-              aria-expanded={showCustomInput}
-              onClick={() => setShowCustomInput((open) => !open)}
-              className={`${CHIP_BASE} ${showCustomInput ? CHIP_ON : CHIP_OFF}`}
-            >
-              <MessageSquare
-                className={`size-[18px] shrink-0 ${showCustomInput ? 'text-white' : 'text-ink-muted'}`}
-              />
-              <p
-                className={`text-small font-medium leading-[21px] ${
-                  showCustomInput ? 'text-white' : 'text-ink'
-                }`}
-              >
-                Something else…
-              </p>
-            </button>
-
-            {showCustomInput && (
-              <div className="flex w-full flex-col gap-2">
-                <textarea
-                  value={customQuestion}
-                  onChange={(e) => setCustomQuestion(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSubmit();
-                    }
-                  }}
-                  placeholder="Ask your own question…"
-                  rows={3}
-                  aria-label="Ask your own question"
-                  className="w-full resize-none rounded-lg border-2 border-line px-3.5 py-3 text-small font-normal leading-[21px] text-ink transition-colors duration-200 focus:border-[#CE3197] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={handleSubmit}
-                  disabled={!customQuestion.trim()}
-                  className={`flex w-full items-center justify-center gap-1.5 rounded-lg py-2.5 text-small font-medium leading-[21px] transition-all duration-200 ${
-                    customQuestion.trim()
-                      ? 'cursor-pointer bg-[#CE3197] text-white hover:bg-[#B72A86]'
-                      : 'cursor-default bg-[#EFEFF6] text-[#A0A2B3]'
-                  }`}
-                >
-                  Submit
-                </button>
-              </div>
-            )}
           </motion.div>
         )}
       </AnimatePresence>
