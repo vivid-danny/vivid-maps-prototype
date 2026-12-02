@@ -27,7 +27,7 @@ import { DecisionPanel } from '../decisionTree/DecisionPanel';
 import { DecisionSheet } from '../decisionTree/DecisionSheet';
 import { rankIndexByListingId, rankListings } from '../decisionTree/ranking';
 import type { ComparisonModel } from '../decisionTree/types';
-import type { Listing, SeatColors, SelectionState, SortBy } from '../model/types';
+import type { Listing, Perk, SeatColors, SelectionState, SortBy } from '../model/types';
 
 type DetailPhase = 'closed' | 'entering' | 'open' | 'exiting';
 
@@ -202,6 +202,36 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
    * zone colors — under the branded or deal theme it would be a color with no
    * referent, so the rows go bare instead.
    */
+  /**
+   * A Best Match answer is itself a set of filters, so the two surfaces must not
+   * both claim to own the narrowing. Touching an explicit filter dismisses the
+   * answer and releases the sort lock, and the buyer's perk and zone selections
+   * survive — they are what the buyer just asked for.
+   *
+   * Wrapping the callbacks rather than watching filter state in an effect is
+   * what makes "changing a filter resets, opening a menu doesn't" true, and it
+   * keeps clearFilters from firing a second reset on its way through.
+   */
+  const supersedeDecision = useCallback(<A extends unknown[]>(fn: (...args: A) => void) => (
+    (...args: A) => {
+      decision.reset();
+      fn(...args);
+    }
+  ), [decision]);
+
+  const togglePerk = useCallback(
+    (perk: Perk) => supersedeDecision(viewState.togglePerk)(perk),
+    [supersedeDecision, viewState.togglePerk],
+  );
+  const toggleZone = useCallback(
+    (zoneId: string) => supersedeDecision(viewState.toggleZone)(zoneId),
+    [supersedeDecision, viewState.toggleZone],
+  );
+  const clearFilters = useCallback(
+    () => supersedeDecision(viewState.clearFilters)(),
+    [supersedeDecision, viewState.clearFilters],
+  );
+
   const zoneColorBySectionId = useMemo(() => {
     const map = new Map<string, string>();
     if (config.theme !== 'zone') return map;
@@ -413,10 +443,10 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                       decisionMatchCount={viewState.listings.length}
                       availablePerks={viewState.availablePerks}
                       perkFilter={viewState.perkFilter}
-                      onTogglePerk={viewState.togglePerk}
+                      onTogglePerk={togglePerk}
                       availableZones={viewState.availableZones}
                       zoneFilter={viewState.zoneFilter}
-                      onToggleZone={viewState.toggleZone}
+                      onToggleZone={toggleZone}
                     />
                   </div>
                   <ListingsPanel
@@ -431,7 +461,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                     onSelectListing={viewState.handleSelectFromPanel}
                     onHoverListing={viewState.handleHoverFromPanel}
                   hasActiveFilters={viewState.hasActiveFilters}
-                  onClearFilters={viewState.clearFilters}
+                  onClearFilters={clearFilters}
                     disableHover={isMobile}
                   />
                 </div>
@@ -585,10 +615,10 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                   decisionMatchCount={viewState.listings.length}
                   availablePerks={viewState.availablePerks}
                   perkFilter={viewState.perkFilter}
-                  onTogglePerk={viewState.togglePerk}
+                  onTogglePerk={togglePerk}
                   availableZones={viewState.availableZones}
                   zoneFilter={viewState.zoneFilter}
-                  onToggleZone={viewState.toggleZone}
+                  onToggleZone={toggleZone}
                   onOpenZones={() => setIsZoneSheetOpen(true)}
                 />
               </div>
@@ -606,7 +636,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                   onSelectListing={viewState.handleSelectFromPanel}
                   onHoverListing={viewState.handleHoverFromPanel}
                   hasActiveFilters={viewState.hasActiveFilters}
-                  onClearFilters={viewState.clearFilters}
+                  onClearFilters={clearFilters}
                   disableHover={isMobile}
                   onPolePosition={viewState.handlePolePosition}
                 />
@@ -673,11 +703,11 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
           onClose={() => setIsFilterSheetOpen(false)}
           availablePerks={viewState.availablePerks}
           perkFilter={viewState.perkFilter}
-          onTogglePerk={viewState.togglePerk}
+          onTogglePerk={togglePerk}
           availableZones={viewState.availableZones}
           zoneFilter={viewState.zoneFilter}
-          onToggleZone={viewState.toggleZone}
-          onClearFilters={viewState.clearFilters}
+          onToggleZone={toggleZone}
+          onClearFilters={clearFilters}
           resultCount={viewState.listings.length}
         />
         <FilterSheet
@@ -690,11 +720,11 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
           onClose={() => setIsZoneSheetOpen(false)}
           availablePerks={viewState.availablePerks}
           perkFilter={viewState.perkFilter}
-          onTogglePerk={viewState.togglePerk}
+          onTogglePerk={togglePerk}
           availableZones={viewState.availableZones}
           zoneFilter={viewState.zoneFilter}
-          onToggleZone={viewState.toggleZone}
-          onClearFilters={viewState.clearFilters}
+          onToggleZone={toggleZone}
+          onClearFilters={clearFilters}
           resultCount={viewState.listings.length}
         />
         </>

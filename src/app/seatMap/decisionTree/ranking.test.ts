@@ -9,7 +9,7 @@ import {
   recommendationReason,
   resolveRecommendedCount,
 } from './ranking';
-import { DECISION_QUESTIONS } from './tree';
+import { DECISION_QUESTION_BY_ID, DECISION_QUESTIONS } from './tree';
 
 const Icon = () => null;
 
@@ -183,5 +183,22 @@ describe('recommendationReason', () => {
         expect(line).not.toContain('undefined');
       }
     }
+  });
+});
+
+describe('premium-perks question', () => {
+  const question = DECISION_QUESTION_BY_ID['premium-perks']!;
+
+  it('ignores perks that say nothing about where you sit', () => {
+    expect(question.filter!(listing('a', { perks: ['super_seller'] }))).toBe(false);
+    expect(question.filter!(listing('b', { perks: ['ada_accessible'] }))).toBe(false);
+    expect(question.filter!(listing('c', { perks: ['aisle'] }))).toBe(true);
+  });
+
+  it('ranks by location perks only', () => {
+    const seller = listing('seller', { perks: ['aisle', 'super_seller'], dealScore: 5 });
+    const located = listing('located', { perks: ['aisle', 'vip'], dealScore: 5 });
+
+    expect(question.rank!(located)).toBeGreaterThan(question.rank!(seller));
   });
 });

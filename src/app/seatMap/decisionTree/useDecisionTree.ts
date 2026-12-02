@@ -139,6 +139,8 @@ export function useDecisionTree(enabled: boolean) {
     togglePanel,
     closePanel,
     hideShell,
+    /** Drops the answer without touching the shell — see the filter controls. */
+    reset,
     /** What the buyer has clicked — drives the chips. */
     selection,
     /** What the list is showing — drives results. */

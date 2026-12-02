@@ -8,7 +8,7 @@ import {
   Users,
 } from 'lucide-react';
 import { formatPrice } from '../behavior/utils';
-import type { Listing } from '../model/types';
+import type { Listing, Perk } from '../model/types';
 import type { DecisionQuestion, DecisionQuestionId, FollowUpChip } from './types';
 
 /**
@@ -22,7 +22,17 @@ import type { DecisionQuestion, DecisionQuestionId, FollowUpChip } from './types
 const UNDER_75 = 7_500;
 const UNDER_150 = 15_000;
 
-const perkCount = (listing: Listing) => listing.perks.length;
+/**
+ * Perks that say something about where you sit. Super Seller is a seller trait
+ * and Accessible is a need rather than an upgrade; both are on a fifth of the
+ * venue between them, and counting either would let the premium-perks ranking be
+ * led by something that has nothing to do with the seat. Both stay fully
+ * filterable from the filter row, which is where a buyer who wants them looks.
+ */
+const LOCATION_PERKS: Perk[] = ['front_of_section', 'aisle', 'vip', 'food_and_drink'];
+
+const perkCount = (listing: Listing) =>
+  listing.perks.filter((perk) => LOCATION_PERKS.includes(perk)).length;
 
 // Row 1 is the front of its section; absent row data sorts to the back.
 const rowDepth = (listing: Listing) => listing.rowNumber ?? 99;
@@ -106,7 +116,7 @@ export const DECISION_QUESTIONS: DecisionQuestion[] = [
     label: 'Which seats come with perks?',
     icon: Star,
     description: 'Listings carrying extras — aisle access, front row, food and drink.',
-    filter: (l) => l.perks.length > 0,
+    filter: (l) => perkCount(l) > 0,
     rank: (l) => perkCount(l) * 10 + l.dealScore,
     recommendedCount: 3,
     reason: (l) => {
