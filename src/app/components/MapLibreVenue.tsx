@@ -370,7 +370,9 @@ export function MapLibreVenue({
     // Rows: visible in rows + seats
     setLayerVisibility(map, LAYER_ROW, (isRows || isSeats) ? 'visible' : 'none');
     setLayerVisibility(map, LAYER_ROW_HOVER_OVERLAY, (isRows || isSeats) ? 'visible' : 'none');
-    setLayerVisibility(map, LAYER_ROW_OUTLINE, (isRows || isSeats) ? 'visible' : 'none');
+    // Row outline is hidden: the borders between rows read as clutter against the row fills.
+    // Layer is left in the stack so it can be restored by flipping this back to the rows/seats check.
+    setLayerVisibility(map, LAYER_ROW_OUTLINE, 'none');
 
     // Row-selected-overlay: rows + seats (handles both row selection and cross-level parentMuted)
     setLayerVisibility(map, LAYER_ROW_SELECTED_OVERLAY, (isRows || isSeats) ? 'visible' : 'none');
