@@ -3,6 +3,7 @@ import { createSeededRandom } from './seededRandom';
 import { hashString } from '../behavior/utils';
 import { buildSeatFeatureId } from '../model/ids';
 import { isAisleListing } from '../model/perks';
+import { getZone } from '../model/zones';
 import seatViewImg from '../../../assets/seatView.png';
 import type {
   SeatMapModel,
@@ -43,29 +44,6 @@ const VENUE_EVENT_INFO: EventInfo = {
   venueName: 'Oriole Park at Camden Yards',
   venueAddress: '333 W Camden St, Baltimore, MD 21201',
 };
-
-// Zone assignment: Camden Yards sections mapped to match production zone colors
-function getZoneName(sectionId: string): string {
-  const num = parseInt(sectionId, 10);
-  if (isNaN(num)) {
-    const lower = sectionId.toLowerCase();
-    if (/vip|suite|premium|club/.test(lower)) return 'tier-1-primary';
-    if (/field|floor|pit/.test(lower)) return 'tier-2-primary';
-    if (/mezzanine|loge|terrace/.test(lower)) return 'tier-3-primary';
-    if (/upper|bleacher|nosebleed/.test(lower)) return 'tier-5-primary';
-    if (/general|ga|standing/.test(lower)) return 'alt-mid';
-    const tier = (hashString(sectionId) % 5) + 1;
-    return `tier-${tier}-primary`;
-  }
-
-  const subTiers = ['primary', 'secondary', 'tertiary'] as const;
-  const sub = subTiers[num % 3]!;
-
-  if (num >= 1 && num <= 98) return `tier-1-${sub}`;       // lower bowl (pink)
-  if (num >= 200 && num <= 299) return `tier-2-${sub}`;   // club level (green)
-  if (num >= 300 && num <= 400) return `tier-3-${sub}`;   // upper deck (blue)
-  return 'alt-far';
-}
 
 function getPriceRange(sectionId: string): [number, number] {
   const num = parseInt(sectionId, 10);
@@ -608,7 +586,7 @@ export function createManifestSeatMapModel(): SeatMapModel {
       seatsPerRow: maxSeatsPerRow,
       x: 0,
       y: 0,
-      zone: getZoneName(sectionId),
+      zone: getZone(sectionId)?.id,
     };
     sections.push(sectionConfig);
 

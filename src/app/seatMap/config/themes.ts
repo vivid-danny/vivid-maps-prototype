@@ -1,5 +1,6 @@
 import type { SeatColors } from '../model/types';
 import { hashString } from '../behavior/utils';
+import { ZONES } from '../model/zones';
 
 export type ThemeId = 'branded' | 'zone' | 'deal';
 
@@ -18,23 +19,12 @@ export function getDealColor(dealScore: number): string {
   return DEAL_SCORE_COLORS.green;
 }
 
-// Zone palette: one color per tier matching Camden Yards zone map.
-export const ZONE_TIER_COLORS: Record<string, string> = {
-  'tier-1': '#D45196',  // lower bowl 1-98 (pink)
-  'tier-2': '#30C096',  // club level 200-299 (green)
-  'tier-3': '#4C85D0',  // upper deck 300-400 (blue)
-  'alt':    '#B99872',  // fallback
-};
-
-// Deterministic fallback hue for unmapped zone names
+// Deterministic fallback hue for a zone name the table doesn't know
 const FALLBACK_HUES = ['#E07C4F', '#6BBF6B', '#C9A44C', '#9B6FC0', '#5BC4C4'];
 
 export function getZoneColor(zoneName: string): string {
-  // Strip -primary/-secondary/-tertiary suffix and sub-variants (e.g. alt-close → alt)
-  const tier = zoneName.replace(/-(primary|secondary|tertiary|close|mid|far)$/, '');
-  if (ZONE_TIER_COLORS[tier]) return ZONE_TIER_COLORS[tier];
-  // Direct lookup for legacy names
-  if (ZONE_TIER_COLORS[zoneName]) return ZONE_TIER_COLORS[zoneName];
+  const zone = ZONES.find((candidate) => candidate.id === zoneName);
+  if (zone) return zone.color;
   const index = Math.abs(hashString(zoneName)) % FALLBACK_HUES.length;
   return FALLBACK_HUES[index];
 }

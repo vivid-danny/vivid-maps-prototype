@@ -3,6 +3,8 @@ import venueSeatCounts from './venueSeatCounts.json';
 import { createManifestSeatMapModel } from './createManifestSeatMapModel';
 import { isAisleListing } from '../model/perks';
 import { buildRowFeatureId } from '../model/ids';
+import { ZONES } from '../model/zones';
+import { getZoneColor } from '../config/themes';
 
 function sortRowIds(rowSeatCounts: Record<string, number>): string[] {
   return Object.keys(rowSeatCounts).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
@@ -153,5 +155,23 @@ describe('createManifestSeatMapModel listing quantity mix', () => {
     const largerGroupListings = mappedListings.filter((listing) => listing.quantityAvailable >= 4);
 
     expect(largerGroupListings.length).toBeGreaterThan(singleTicketListings.length);
+  });
+});
+
+describe('createManifestSeatMapModel zones', () => {
+  it('assigns zone ids to sections', () => {
+    const model = createManifestSeatMapModel();
+    const zoneBySectionId = new Map(model.sections.map((section) => [section.sectionId, section.zone]));
+
+    expect(zoneBySectionId.get('1')).toBe('lower-box');
+    expect(zoneBySectionId.get('204')).toBe('club-reserved');
+    expect(zoneBySectionId.get('306')).toBe('upper-out-infield');
+    expect(zoneBySectionId.get('996')).toBeUndefined();
+  });
+
+  it('paints every zone id with its table color', () => {
+    for (const zone of ZONES) {
+      expect(getZoneColor(zone.id)).toBe(zone.color);
+    }
   });
 });
