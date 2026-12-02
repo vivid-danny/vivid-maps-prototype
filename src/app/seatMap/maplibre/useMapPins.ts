@@ -272,7 +272,7 @@ function renderPin({
       selectedColor: seatColors.pinSelected,
       seatViewUrl: showSeatView ? listing.seatViewUrl : undefined,
       sectionLabel: listing.sectionLabel,
-      rowNumber: listing.rowNumber,
+      rowNumber: listing.rowNumber ?? undefined,
       useTransition: true,
       interactive: true,
     }),

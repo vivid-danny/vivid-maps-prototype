@@ -37,6 +37,7 @@ export function useSeatCoordinates({
             if (
               sectionId
               && rowId
+              && typeof seatIndex === 'number'
               && Number.isInteger(seatIndex)
             ) {
               const expectedSeatId = buildSeatFeatureId(sectionId, rowId, seatIndex + 1);
