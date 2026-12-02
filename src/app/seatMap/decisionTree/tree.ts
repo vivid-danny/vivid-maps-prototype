@@ -36,7 +36,6 @@ const underSeventyFive: FollowUpChip = {
   label: 'Under $75',
   icon: BadgeDollarSign,
   filter: (l) => l.price < UNDER_75,
-  description: 'Held to under $75 a ticket.',
   recommendedCount: 2,
 };
 
@@ -45,7 +44,6 @@ const underOneFifty: FollowUpChip = {
   label: 'Under $150',
   icon: BadgeDollarSign,
   filter: (l) => l.price < UNDER_150,
-  description: 'Held to under $150 a ticket.',
   recommendedCount: 4,
 };
 
@@ -54,7 +52,6 @@ const frontOfSection: FollowUpChip = {
   label: 'Front of section',
   icon: Eye,
   filter: (l) => l.perks.includes('front_of_section') || rowDepth(l) <= 2,
-  description: 'Only the front rows of each section.',
   recommendedCount: 3,
 };
 
@@ -63,7 +60,6 @@ const lowFees: FollowUpChip = {
   label: 'Low fees',
   icon: Receipt,
   filter: (l) => l.feePerTicket <= LOW_FEE,
-  description: 'Fees under $12 a ticket.',
   recommendedCount: 3,
 };
 
@@ -72,7 +68,6 @@ const sitsTogether: FollowUpChip = {
   label: '4+ seats together',
   icon: Users,
   filter: (l) => l.quantityAvailable >= 4,
-  description: 'Four or more seats on one listing.',
   recommendedCount: 3,
 };
 
@@ -81,7 +76,6 @@ const instantDelivery: FollowUpChip = {
   label: 'Instant download',
   icon: Ticket,
   filter: (l) => l.delivery.method === 'instant_download',
-  description: 'Delivered instantly.',
   recommendedCount: 3,
 };
 

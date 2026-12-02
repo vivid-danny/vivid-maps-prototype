@@ -77,7 +77,7 @@ function ZoneListingCardInner({
           </p>
           <MetaLine
             parts={[
-              row === null ? null : { text: `Row ${row}`, bold: true },
+              row === null ? null : { text: `Row ${row}` },
               {
                 text: `${listing.quantity} ${listing.quantity === 1 ? 'ticket' : 'tickets'}`,
               },

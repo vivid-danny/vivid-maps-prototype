@@ -9,6 +9,7 @@ npm install
 npm run dev
 npm run build
 npm run test
+npm run typecheck
 ```
 
 There is no dedicated lint script in `package.json`. Visual verification is still important for map changes.
@@ -37,6 +38,12 @@ There is no dedicated lint script in `package.json`. Visual verification is stil
   surviving listing paint as unavailable, exactly as the quantity filter makes them.
 - While a model-B question is active, `ListingsPanel` takes its order from an upstream
   `rankIndex` and the sort control reads "Best Match" and is locked.
+- A recommended listing is marked by a small badge over the card's seat view — "Best Match"
+  for rank 0, "Good Match" below it — and nothing else. The per-listing reason copy
+  (`DecisionQuestion.reason` and `recommendationReason`) is **deliberately unrendered**:
+  it is kept and tested so the writing survives the badge treatment. Do not document it as
+  something the card shows, and do not delete it as dead code — see
+  [DECISION_REASONS.md](./DECISION_REASONS.md), which also has the steps to bring it back.
 - The main map implementation lives in [src/app/components/MapLibreVenue.tsx](/Users/daniel.lopez/vividseats/vivid-maps-prototype/src/app/components/MapLibreVenue.tsx).
 - Map rendering is MapLibre layer-driven, not SVG DOM-driven.
 - Pins are MapLibre `Marker` overlays with React content.
@@ -44,6 +51,7 @@ There is no dedicated lint script in `package.json`. Visual verification is stil
 - Row and seat unavailable state is property-driven in the decorated detail GeoJSON.
 
 For availability-specific constraints, see [DETAIL_AVAILABILITY.md](./DETAIL_AVAILABILITY.md).
+For model B's kept-but-unrendered reason copy, see [DECISION_REASONS.md](./DECISION_REASONS.md).
 
 ## File Map
 
@@ -62,6 +70,7 @@ Model B (`src/app/seatMap/decisionTree/`):
 - `tree.ts` — the questions, their follow-ups and the free-text keyword matcher. **Placeholder
   content**: which `Listing` fields each question keys off is provisional and expected to change.
 - `ranking.ts` — pure filter-stack and ranking helpers, covered by `ranking.test.ts`.
+  `recommendationReason` has no caller by design; see [DECISION_REASONS.md](./DECISION_REASONS.md).
 - `useDecisionTree.ts` — selection, the loading beats and the streaming answer.
 - `DecisionPanel.tsx` (desktop) / `DecisionSheet.tsx` (mobile) / `DecisionChips.tsx` (shared).
 
@@ -103,6 +112,7 @@ Then add the new venue entry in:
 - [INTERACTION.md](./INTERACTION.md): current interaction and visual-state behavior
 - [DETAIL_AVAILABILITY.md](./DETAIL_AVAILABILITY.md): row/seat availability workflow
 - [ZONE_INVENTORY.md](./ZONE_INVENTORY.md): zone-only listing tiers (the `/zones` prototype)
+- [DECISION_REASONS.md](./DECISION_REASONS.md): model B's unrendered reason copy, and how to re-wire it
 - [PRODUCT.md](./PRODUCT.md): brand personality, users, emotional goals, anti-references
 - [DESIGN.md](./DESIGN.md): colors, typography, spacing, component patterns
 

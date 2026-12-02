@@ -10,6 +10,8 @@ interface DecisionSheetProps {
   selection: DecisionSelection;
   streamingText: string | null;
   isStreaming: boolean;
+  matchCount: number;
+  hasActiveQuestion: boolean;
   onLevel0Select: (questionId: DecisionQuestionId | null) => void;
   onLevel1Select: (followUpId: FollowUpId | null) => void;
   onBackToLevel0: () => void;
@@ -31,6 +33,8 @@ export function DecisionSheet({
   selection,
   streamingText,
   isStreaming,
+  matchCount,
+  hasActiveQuestion,
   onLevel0Select,
   onLevel1Select,
   onBackToLevel0,
@@ -114,9 +118,11 @@ export function DecisionSheet({
           <button
             type="button"
             onClick={onClose}
-            className="h-10 w-full cursor-pointer rounded-[4px] bg-[#CE3197] text-body font-medium text-white transition-colors hover:bg-[#B72A86] active:bg-[#A02475]"
+            className="h-10 w-full cursor-pointer rounded-[4px] bg-[#CE3197] text-body font-medium tabular-nums text-white transition-colors hover:bg-[#B72A86] active:bg-[#A02475]"
           >
-            View Results
+            {hasActiveQuestion
+              ? `View ${matchCount} ${matchCount === 1 ? 'Result' : 'Results'}`
+              : 'View Results'}
           </button>
         </div>
       </div>

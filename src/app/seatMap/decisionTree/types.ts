@@ -25,8 +25,6 @@ export interface FollowUpChip {
   icon: IconComponent;
   filter?: (listing: Listing) => boolean;
   rank?: (listing: Listing) => number;
-  /** Tail clause blended into each Best Match reason. */
-  description: string;
   /** How many of the surviving listings earn a Best Match badge. */
   recommendedCount?: number;
 }
@@ -41,7 +39,12 @@ export interface DecisionQuestion {
   filter?: (listing: Listing) => boolean;
   rank: (listing: Listing) => number;
   recommendedCount: number;
-  /** Rank-aware reason line for a recommended listing. */
+  /**
+   * Rank-aware reason line for a recommended listing — "why this one, and why
+   * here". **Not currently rendered**: the card shows a Best Match badge over
+   * the seat view and no prose. Kept, with `recommendationReason` and its tests,
+   * so the copy survives the badge treatment. See DECISION_REASONS.md.
+   */
   reason: (listing: Listing, rank: number, maxRank: number) => string;
   followUps: FollowUpChip[];
 }

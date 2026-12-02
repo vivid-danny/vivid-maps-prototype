@@ -1,7 +1,7 @@
 import { BadgeCheck } from 'lucide-react';
 import type { Listing } from '../../seatMap/model/types';
-import { parseSeatFeatureId } from '../../seatMap/model/ids';
 import { formatPrice } from '../../seatMap/behavior/utils';
+import { listingSeatLabel } from '../../seatMap/behavior/seatNumbers';
 import { DealScorePill } from '../listingRow/DealScorePill';
 
 interface TicketDetailInfoProps {
@@ -10,26 +10,6 @@ interface TicketDetailInfoProps {
   onSeeAllInSection?: () => void;
   /** Mobile adds 8px under the block so the gap to the event section reads as 24px. */
   layoutMode?: 'desktop' | 'mobile';
-}
-
-function formatSeatNumbers(seatIds: string[]): string | null {
-  const seatNumbers = seatIds
-    .map((seatId) => parseSeatFeatureId(seatId)?.seatNumber ?? null)
-    .filter((seatNumber): seatNumber is number => seatNumber !== null)
-    .sort((a, b) => a - b);
-
-  if (seatNumbers.length === 0) return null;
-  if (seatNumbers.length === 1) return `Seat ${seatNumbers[0]}`;
-
-  const isContiguous = seatNumbers.every((seatNumber, index) => (
-    index === 0 || seatNumber === seatNumbers[index - 1] + 1
-  ));
-
-  if (isContiguous) {
-    return `Seats ${seatNumbers[0]}-${seatNumbers[seatNumbers.length - 1]}`;
-  }
-
-  return `Seats ${seatNumbers.join(', ')}`;
 }
 
 /**
@@ -43,7 +23,7 @@ export function TicketDetailInfo({
   onSeeAllInSection,
   layoutMode = 'desktop',
 }: TicketDetailInfoProps) {
-  const formattedSeatNumbers = listing.isUnmapped ? null : formatSeatNumbers(listing.seatIds);
+  const formattedSeatNumbers = listingSeatLabel(listing);
   const rowParts = [
     listing.rowNumber === null ? null : `Row ${listing.rowNumber}`,
     `${listing.quantityAvailable} ${listing.quantityAvailable === 1 ? 'ticket' : 'tickets'}`,

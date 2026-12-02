@@ -25,7 +25,7 @@ import { PrototypeControls } from './PrototypeControls';
 import { useDecisionTree } from '../decisionTree/useDecisionTree';
 import { DecisionPanel } from '../decisionTree/DecisionPanel';
 import { DecisionSheet } from '../decisionTree/DecisionSheet';
-import { rankIndexByListingId, rankListings, recommendationReason } from '../decisionTree/ranking';
+import { rankIndexByListingId, rankListings } from '../decisionTree/ranking';
 import type { ComparisonModel } from '../decisionTree/types';
 import type { Listing, SeatColors, SelectionState, SortBy } from '../model/types';
 
@@ -160,8 +160,8 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
   /**
    * An active question supplies the ordering, so the panel's sort control steps
    * aside. Ranking is computed over the narrowed set and handed down as an index
-   * — the panel narrows further by map selection, and the Best Match reasons
-   * have to stay relative to what the buyer actually sees.
+   * — the panel narrows further by map selection, and the Best Match badges have
+   * to stay relative to what the buyer actually sees.
    */
   const { question: decisionQuestion, followUp: decisionFollowUp } = decision;
   const decisionRankIndex = useMemo(() => {
@@ -171,24 +171,9 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
     );
   }, [viewState.listings, decisionQuestion, decisionFollowUp]);
 
-  const getRecommendationReason = useCallback(
-    (listing: Listing, displayedIndex: number) => {
-      if (!decisionQuestion) return '';
-      return recommendationReason(
-        listing,
-        displayedIndex,
-        decisionQuestion,
-        decisionFollowUp,
-        decision.recommendedCount,
-      );
-    },
-    [decisionQuestion, decisionFollowUp, decision.recommendedCount],
-  );
-
   const decisionPanelProps = {
     rankIndex: decisionRankIndex,
     recommendedCount: decision.recommendedCount,
-    getRecommendationReason,
     rerankKey: decisionQuestion ? `${decisionQuestion.id}:${decisionFollowUp?.id ?? 'none'}` : null,
     loadingLabel: decision.isLoading ? 'Finding the best matches for you…' : null,
   };
@@ -423,6 +408,8 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                       comparisonModel={comparisonModel}
                       isDecisionPanelOpen={decision.isPanelOpen}
                       onToggleDecisionPanel={decision.togglePanel}
+                      isDecisionActive={decision.hasActiveQuestion}
+                      decisionMatchCount={viewState.listings.length}
                     />
                   </div>
                   <ListingsPanel
@@ -585,6 +572,8 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                   comparisonModel={comparisonModel}
                   isDecisionPanelOpen={decision.isPanelOpen}
                   onToggleDecisionPanel={decision.togglePanel}
+                  isDecisionActive={decision.hasActiveQuestion}
+                  decisionMatchCount={viewState.listings.length}
                 />
               </div>
               <div className="flex-1 min-h-0 relative overflow-hidden px-3">
@@ -648,6 +637,8 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
           selection={decision.selection}
           streamingText={decision.streamingText}
           isStreaming={decision.isStreaming}
+          matchCount={viewState.listings.length}
+          hasActiveQuestion={decision.hasActiveQuestion}
           onLevel0Select={decision.selectLevel0}
           onLevel1Select={decision.selectLevel1}
           onBackToLevel0={decision.backToLevel0}

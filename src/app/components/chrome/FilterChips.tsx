@@ -27,6 +27,15 @@ interface FilterChipsProps {
   comparisonModel?: ComparisonModel;
   isDecisionPanelOpen?: boolean;
   onToggleDecisionPanel?: () => void;
+  /**
+   * True while a model-B answer is narrowing the list. The trigger has to say so
+   * on its own: with the panel closed — which is the normal state on mobile once
+   * the sheet is dismissed — it is the only thing on screen reporting that the
+   * list the buyer is looking at is a filtered one.
+   */
+  isDecisionActive?: boolean;
+  /** How many listings survived the answer, shown on the active trigger. */
+  decisionMatchCount?: number;
 }
 
 /** Figma <Select>: 32px min-height, gray/200 border, 4px radius, centered label + chevron. */
@@ -63,6 +72,8 @@ export function FilterChips({
   comparisonModel = 'a',
   isDecisionPanelOpen = false,
   onToggleDecisionPanel,
+  isDecisionActive = false,
+  decisionMatchCount = 0,
 }: FilterChipsProps) {
   const qty = quantityFilter ?? 2;
   const isMobile = variant === 'mobile';
@@ -92,22 +103,37 @@ export function FilterChips({
   ) : null;
 
   /**
-   * Model B's entry point. The shimmer sweeps only while the panel is closed —
-   * it is there to say "there is help here", and once the help is open it would
-   * be motion for its own sake. Open, the button goes solid pink.
+   * Model B's entry point, and its state readout. Three states, in the order a
+   * buyer meets them:
+   *
+   * - Idle: a plain chip with the shimmer sweeping, saying "there is help here".
+   * - Open: solid pink, like any pressed toggle in this row.
+   * - Narrowing: pink border on a pink tint with the surviving count — the chip
+   *   reports a filter is on, the way a selected filter chip does, so a buyer
+   *   who dismissed the panel still knows why the list is short.
+   *
+   * The shimmer stops the moment either of the latter two is true. It exists to
+   * offer help; once the help has been taken it would be motion for its own sake.
    */
   const decisionTrigger = showDecisionTrigger ? (
     <button
       type="button"
       onClick={onToggleDecisionPanel}
       aria-expanded={isDecisionPanelOpen}
-      className={`relative flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded border px-3 text-small font-normal transition-colors duration-200 ${
+      aria-label={
+        isDecisionActive
+          ? `Find my seats — ${decisionMatchCount} matching ${decisionMatchCount === 1 ? 'listing' : 'listings'}`
+          : 'Find my seats'
+      }
+      className={`relative flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded border px-3 text-small transition-colors duration-200 ${
         isDecisionPanelOpen
-          ? 'border-[#CE3197] bg-[#CE3197] text-white'
-          : 'border-line bg-white text-ink hover:border-[#CE3197]'
+          ? 'border-[#CE3197] bg-[#CE3197] font-normal text-white'
+          : isDecisionActive
+            ? 'border-[#CE3197] bg-[#FEF9FD] font-medium text-[#CE3197]'
+            : 'border-line bg-white font-normal text-ink hover:border-[#CE3197]'
       }`}
     >
-      {!isDecisionPanelOpen && (
+      {!isDecisionPanelOpen && !isDecisionActive && (
         <motion.div
           aria-hidden
           className="pointer-events-none absolute inset-y-0"
@@ -120,8 +146,22 @@ export function FilterChips({
           }}
         />
       )}
-      <Sparkles className={`size-3.5 shrink-0 ${isDecisionPanelOpen ? 'text-white' : 'text-[#CE3197]'}`} />
+      <Sparkles
+        className={`size-3.5 shrink-0 ${
+          isDecisionPanelOpen ? 'text-white' : 'text-[#CE3197]'
+        }`}
+      />
       <span className="whitespace-nowrap">Find my seats</span>
+      {isDecisionActive && (
+        <span
+          aria-hidden
+          className={`ml-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-caption font-bold tabular-nums ${
+            isDecisionPanelOpen ? 'bg-white/20 text-white' : 'bg-[#CE3197] text-white'
+          }`}
+        >
+          {decisionMatchCount}
+        </span>
+      )}
     </button>
   ) : null;
 

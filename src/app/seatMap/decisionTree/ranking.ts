@@ -68,18 +68,20 @@ export function resolveRecommendedCount(
 }
 
 /**
- * The reason line under a Best Match badge. Rank-aware, and blended with the
- * follow-up's description so the buyer reads back both answers they gave.
+ * The reason line for a recommended listing. Rank-aware, and about this listing
+ * only — the chips above already say what the buyer filtered on, so restating
+ * the follow-up here would read the answer back at them twice.
+ *
+ * **No caller renders this today.** The listing card carries a Best Match badge
+ * over the seat view instead of a prose line. This stays tested and ready — see
+ * DECISION_REASONS.md in the repo root for why, and for the four edits that put
+ * the line back on screen.
  */
 export function recommendationReason(
   listing: Listing,
   rank: number,
   question: DecisionQuestion,
-  followUp: FollowUpChip | null,
   maxRank: number,
 ): string {
-  const base = question.reason(listing, rank, maxRank);
-  if (!followUp) return base;
-  const punctuated = /[.!?]$/.test(base) ? base : `${base}.`;
-  return `${punctuated} ${followUp.description}`;
+  return question.reason(listing, rank, maxRank);
 }

@@ -30,8 +30,6 @@ interface ListingsPanelProps {
   rankIndex?: Map<string, number> | null;
   /** How many of the listings on screen earn a Best Match badge. */
   recommendedCount?: number;
-  /** Rank-aware reason line under the badge, composed per listing. */
-  getRecommendationReason?: (listing: Listing, displayedIndex: number) => string;
   /**
    * Changes whenever the ranking changes, to replay the re-rank animation. The
    * list fades and rises as a whole rather than staggering per card — a windowed
@@ -61,7 +59,6 @@ export function ListingsPanel({
   onPolePosition,
   rankIndex = null,
   recommendedCount = 0,
-  getRecommendationReason,
   rerankKey = null,
   loadingLabel = null,
 }: ListingsPanelProps) {
@@ -240,9 +237,7 @@ export function ListingsPanel({
                   <ListingCard
                     listing={listing}
                     recommendation={
-                      virtualRow.index < recommendedCount && getRecommendationReason
-                        ? { rank: virtualRow.index, reason: getRecommendationReason(listing, virtualRow.index) }
-                        : null
+                      virtualRow.index < recommendedCount ? { rank: virtualRow.index } : null
                     }
                     isSelected={listing.listingId === selection.listingId}
                     isHovered={listing.listingId === hoverState.listingId}

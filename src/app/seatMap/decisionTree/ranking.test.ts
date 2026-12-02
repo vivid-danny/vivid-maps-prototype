@@ -9,6 +9,7 @@ import {
   recommendationReason,
   resolveRecommendedCount,
 } from './ranking';
+import { DECISION_QUESTIONS } from './tree';
 
 const Icon = () => null;
 
@@ -47,7 +48,6 @@ const underOneHundred: FollowUpChip = {
   label: 'Under $100',
   icon: Icon,
   filter: (l) => l.price < 10_000,
-  description: 'Held to under $100 a ticket.',
   recommendedCount: 1,
 };
 
@@ -157,22 +157,31 @@ describe('resolveRecommendedCount', () => {
   });
 });
 
+/**
+ * Nothing renders these today — the card shows a badge instead. The copy and the
+ * helper are kept ready for a future treatment, so they stay covered: this suite
+ * is what stops the unrendered copy from rotting. See DECISION_REASONS.md.
+ */
 describe('recommendationReason', () => {
   it('is rank-aware', () => {
-    expect(recommendationReason(listing('a'), 0, cheapQuestion, null, 3)).toBe('Top pick');
-    expect(recommendationReason(listing('a'), 2, cheapQuestion, null, 3)).toBe('Also good');
+    expect(recommendationReason(listing('a'), 0, cheapQuestion, 3)).toBe('Top pick');
+    expect(recommendationReason(listing('a'), 2, cheapQuestion, 3)).toBe('Also good');
   });
 
-  it("blends in the follow-up's description, punctuating the base", () => {
-    expect(recommendationReason(listing('a'), 0, cheapQuestion, underOneHundred, 3)).toBe(
-      'Top pick. Held to under $100 a ticket.',
-    );
+  it('says nothing about the follow-up — the chips above already do', () => {
+    const cheap = listing('a', { price: 9_000 });
+    const narrowed = narrowListings([cheap], decisionPredicates(cheapQuestion, underOneHundred));
+    expect(narrowed).toHaveLength(1);
+    expect(recommendationReason(narrowed[0]!, 0, cheapQuestion, 3)).toBe('Top pick');
   });
 
-  it('does not double-punctuate', () => {
-    const punctuated: DecisionQuestion = { ...cheapQuestion, reason: () => 'Top pick!' };
-    expect(recommendationReason(listing('a'), 0, punctuated, underOneHundred, 3)).toBe(
-      'Top pick! Held to under $100 a ticket.',
-    );
+  it('every shipped question can produce a line for any rank', () => {
+    for (const question of DECISION_QUESTIONS) {
+      for (const rank of [0, 1]) {
+        const line = recommendationReason(listing('a'), rank, question, 3);
+        expect(line.length).toBeGreaterThan(0);
+        expect(line).not.toContain('undefined');
+      }
+    }
   });
 });
