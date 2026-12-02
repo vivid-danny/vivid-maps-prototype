@@ -3,6 +3,13 @@ import venueSeatCounts from './venueSeatCounts.json';
 import { createManifestSeatMapModel } from './createManifestSeatMapModel';
 import { isAisleListing } from '../model/perks';
 import { buildRowFeatureId } from '../model/ids';
+import { ZONES, getZone } from '../model/zones';
+import { computeViewScore } from '../model/viewScore';
+import { sectionInventoryTiers } from '../model/inventory';
+import { getZoneColor } from '../config/themes';
+import type { Perk } from '../model/types';
+
+const PINNED_FIRST_LISTING = { id: 'listing-362-12-4', price: 7646, dealScore: 4.1 };
 
 function sortRowIds(rowSeatCounts: Record<string, number>): string[] {
   return Object.keys(rowSeatCounts).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
@@ -153,5 +160,104 @@ describe('createManifestSeatMapModel listing quantity mix', () => {
     const largerGroupListings = mappedListings.filter((listing) => listing.quantityAvailable >= 4);
 
     expect(largerGroupListings.length).toBeGreaterThan(singleTicketListings.length);
+  });
+});
+
+describe('createManifestSeatMapModel zones', () => {
+  it('assigns zone ids to sections', () => {
+    const model = createManifestSeatMapModel();
+    const zoneBySectionId = new Map(model.sections.map((section) => [section.sectionId, section.zone]));
+
+    expect(zoneBySectionId.get('1')).toBe('lower-box');
+    expect(zoneBySectionId.get('204')).toBe('club-reserved');
+    expect(zoneBySectionId.get('306')).toBe('upper-out-infield');
+    expect(zoneBySectionId.get('996')).toBeUndefined();
+  });
+
+  it('paints every zone id with its table color', () => {
+    for (const zone of ZONES) {
+      expect(getZoneColor(zone.id)).toBe(zone.color);
+    }
+  });
+});
+
+describe('createManifestSeatMapModel perks', () => {
+  const model = createManifestSeatMapModel();
+
+  it.each<Perk>([
+    'aisle',
+    'front_of_section',
+    'ada_accessible',
+    'food_and_drink',
+    'super_seller',
+    'vip',
+  ])('puts %s on at least one listing', (perk) => {
+    expect(model.listings.some((listing) => listing.perks.includes(perk))).toBe(true);
+  });
+
+  it('leaves every zone with listings behind it', () => {
+    for (const zone of ZONES) {
+      expect(model.listings.some((listing) => getZone(listing.sectionId)?.id === zone.id)).toBe(true);
+    }
+  });
+
+  /**
+   * Perks draw from the same seeded rng as price and dealScore. A new draw
+   * inserted anywhere but after the last existing one shifts every price in
+   * the venue, which no other test would notice.
+   */
+  it('keeps the rng draw order stable', () => {
+    const first = model.listings[0]!;
+
+    expect({ id: first.listingId, price: first.price, dealScore: first.dealScore }).toEqual(
+      PINNED_FIRST_LISTING,
+    );
+  });
+});
+
+describe('createManifestSeatMapModel derived listing metadata', () => {
+  it('gives every listing a view score on the dealScore scale', () => {
+    const model = createManifestSeatMapModel();
+    for (const listing of model.listings) {
+      expect(listing.viewScore).toBeGreaterThanOrEqual(0);
+      expect(listing.viewScore).toBeLessThanOrEqual(10);
+      expect(listing.viewScore).toBe(
+        computeViewScore({
+          sectionId: listing.sectionId,
+          rowNumber: listing.isSectionUnmapped ? null : listing.rowNumber,
+          numRows: Object.keys(
+            (venueSeatCounts as Record<string, Record<string, number>>)[listing.sectionId]!,
+          ).length,
+          isFrontOfSection: listing.perks.includes('front_of_section'),
+          isObstructed: listing.isObstructed,
+        }),
+      );
+    }
+  });
+
+  it('obstructs a minority of listings, hashed rather than drawn', () => {
+    const model = createManifestSeatMapModel();
+    const obstructed = model.listings.filter((listing) => listing.isObstructed);
+    expect(obstructed.length).toBeGreaterThan(0);
+    expect(obstructed.length).toBeLessThan(model.listings.length * 0.2);
+    // Re-running the generator has to reproduce exactly the same set.
+    const again = new Set(
+      createManifestSeatMapModel()
+        .listings.filter((listing) => listing.isObstructed)
+        .map((listing) => listing.listingId),
+    );
+    expect(again).toEqual(new Set(obstructed.map((listing) => listing.listingId)));
+  });
+
+  it('stamps one section-inventory band across each section', () => {
+    const model = createManifestSeatMapModel();
+    const expected = sectionInventoryTiers(model.listingsBySection);
+    for (const [sectionId, listings] of model.listingsBySection) {
+      for (const listing of listings) {
+        expect(listing.sectionInventory).toBe(expected.get(sectionId));
+      }
+    }
+    const bands = new Set(model.listings.map((listing) => listing.sectionInventory));
+    expect(bands).toEqual(new Set(['low', 'medium', 'high']));
   });
 });

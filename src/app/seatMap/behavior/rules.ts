@@ -1,6 +1,7 @@
 import { parseSeatFeatureId } from '../model/ids';
-import type { HoverState, SelectionState } from '../model/types';
+import type { HoverState, LayoutMode, Listing, Perk, SelectionState } from '../model/types';
 import { EMPTY_HOVER, EMPTY_SELECTION } from '../model/types';
+import { getZone } from '../model/zones';
 
 export function buildSectionSelection(sectionId: string): SelectionState {
   return {
@@ -84,4 +85,69 @@ export function buildListingHover(sectionId: string, listingId: string): HoverSt
 
 export function clearHover(): HoverState {
   return EMPTY_HOVER;
+}
+
+/**
+ * Pole-position hover priority. The listings panel reports whichever card holds
+ * the pole position as the user scrolls; on desktop a real pointer hover outranks
+ * it, so a scroll never steals the highlight from the card under the cursor. On
+ * mobile there is no pointer hover to protect, so the pole always wins.
+ *
+ * Pass `listing: null` for the clear case — that only wipes hover the pole itself
+ * set, leaving a pointer hover alone.
+ */
+export function resolvePoleHover(
+  previous: HoverState,
+  listing: Listing | null,
+  layoutMode: LayoutMode,
+): HoverState {
+  if (!listing) {
+    return previous.source === 'pole' ? { ...EMPTY_HOVER } : previous;
+  }
+
+  if (layoutMode !== 'mobile' && previous.source === 'pointer') return previous;
+
+  return {
+    listingId: listing.listingId,
+    sectionId: listing.sectionId,
+    rowId: listing.rowId ?? null,
+    source: 'pole',
+  };
+}
+
+export interface ListingFilters {
+  quantity: number;
+  perks: Set<Perk>;
+  zones: Set<string>;
+  /** Price ceiling in cents, exclusive — `null` is no ceiling. */
+  maxPrice: number | null;
+  /** Deal score floor, inclusive — `0` is no floor. */
+  minDealScore: number;
+}
+
+/**
+ * The one definition of "available to this buyer". Perks are AND — checking
+ * Aisle and Food & Drink asks for a listing that is both, which is what a
+ * feature checklist means. Zones are OR, because a section belongs to exactly
+ * one zone and AND would always return nothing. An empty set constrains
+ * nothing; a section with no zone at all survives until some zone is picked.
+ */
+export function matchesListingFilters(listing: Listing, filters: ListingFilters): boolean {
+  if (listing.quantityAvailable < filters.quantity) return false;
+
+  // The band reads "Under $100", so $100.00 is out. The floor reads "7.0+", so
+  // 7.0 is in.
+  if (filters.maxPrice !== null && listing.price >= filters.maxPrice) return false;
+  if (listing.dealScore < filters.minDealScore) return false;
+
+  for (const perk of filters.perks) {
+    if (!listing.perks.includes(perk)) return false;
+  }
+
+  if (filters.zones.size > 0) {
+    const zone = getZone(listing.sectionId);
+    if (!zone || !filters.zones.has(zone.id)) return false;
+  }
+
+  return true;
 }

@@ -40,8 +40,10 @@
   --detail-slide-duration:   350ms;
   --detail-slide-easing-in:  cubic-bezier(0.215, 0.61, 0.355, 1);
   --detail-slide-easing-out: cubic-bezier(0.55, 0.085, 0.68, 0.53);
-  --detail-content-duration: 350ms;
-  --detail-content-easing:   ease-out;
+  /* How far the page being covered recedes. Shares the panel's curve and
+     duration so the two read as one movement, not two. */
+  --detail-underlay-scale:   0.96;
+  --detail-underlay-opacity: 0.6;
 }
 
 /* The detail is a forward navigation step: it pushes in from the right and
@@ -57,11 +59,6 @@
   to   { opacity: 0.95; transform: translateX(100%); }
 }
 
-@keyframes detailContentIn {
-  0% { filter: blur(10px); }
-  100% { filter: blur(0px); }
-}
-
 .detail-panel--entering {
   animation: detailSlideIn var(--detail-panel-duration) var(--detail-panel-easing) forwards;
 }
@@ -72,8 +69,41 @@
 .detail-panel--exiting {
   animation: detailSlideOut var(--detail-panel-duration) var(--detail-panel-easing) forwards;
 }
-.detail-content {
-  animation: detailContentIn var(--detail-content-duration) var(--detail-content-easing);
+
+/* The page underneath steps back as the detail arrives, so the slide reads as a
+   new page covering this one rather than a drawer appearing beside it. It is
+   fully hidden once the detail is open — the motion is the whole point. */
+@keyframes detailUnderlayRecede {
+  from { transform: scale(1); opacity: 1; }
+  to   { transform: scale(var(--detail-underlay-scale)); opacity: var(--detail-underlay-opacity); }
+}
+
+@keyframes detailUnderlayReturn {
+  from { transform: scale(var(--detail-underlay-scale)); opacity: var(--detail-underlay-opacity); }
+  to   { transform: scale(1); opacity: 1; }
+}
+
+.detail-underlay--entering {
+  animation: detailUnderlayRecede var(--detail-panel-duration) var(--detail-panel-easing) forwards;
+  will-change: transform, opacity;
+}
+.detail-underlay--open {
+  transform: scale(var(--detail-underlay-scale));
+  opacity: var(--detail-underlay-opacity);
+}
+.detail-underlay--exiting {
+  animation: detailUnderlayReturn var(--detail-panel-duration) var(--detail-panel-easing) forwards;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-underlay--entering,
+  .detail-underlay--open,
+  .detail-underlay--exiting {
+    animation: none;
+    transform: none;
+    opacity: 1;
+  }
 }
 
 /* ─── Comparison Tray + View ─────────────────────────────────── */
@@ -131,6 +161,72 @@
 }
 .compare-backdrop--exiting {
   animation: compareBackdropOut 180ms ease-in forwards;
+}
+
+/* The tray chip on the ticket detail emerges from under the "+ Compare" chip it
+   was created by: it starts the chip's own width plus the 8px gap to the right —
+   exactly over Compare — and slides left into place. Barely any fade, on the
+   page-level ease-out curve, so it reads as one object leaving another rather
+   than a second chip appearing. */
+@keyframes compareTrayChipIn {
+  from { opacity: 0.95; transform: translateX(calc(100% + 0.5rem)); }
+  to   { opacity: 1;    transform: translateX(0); }
+}
+
+/* Leaving is not the entry run in reverse. It travels about half as far and
+   fades right out, so the chip is gone before it would reach Compare — the
+   Compare chip is morphing wider underneath it at the same time, and two
+   objects arriving at the same spot read as a collision. */
+@keyframes compareTrayChipOut {
+  from { opacity: 1; transform: translateX(0); }
+  to   { opacity: 0; transform: translateX(calc(50% + 0.25rem)); }
+}
+
+.compare-tray-chip--entering {
+  animation: compareTrayChipIn 300ms var(--detail-slide-easing-in) forwards;
+}
+.compare-tray-chip--exiting {
+  animation: compareTrayChipOut 300ms var(--detail-slide-easing-out) forwards;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compare-tray-chip--entering,
+  .compare-tray-chip--exiting {
+    animation: none;
+  }
+}
+
+/* The Compare chip changes label between "Compare" and "Added", and the chip row
+   is right-anchored, so a raw swap snaps its left edge — and everything left of
+   it — sideways. Both labels are always in the DOM; the inactive one is a
+   collapsed grid track, so the chip's width eases between the two on the same
+   curve and duration as the tray chip beside it. */
+.compare-chip-label {
+  display: grid;
+  grid-template-columns: 0fr;
+  transition: grid-template-columns 300ms var(--detail-slide-easing-in);
+}
+.compare-chip-label > span {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.compare-chip-label--shown {
+  grid-template-columns: 1fr;
+}
+
+/* Plus and Check occupy the same 14px box and cross-fade through a slight
+   scale, so the glyph reads as one mark changing rather than two swapping. */
+.compare-chip-glyph {
+  transition: opacity 300ms var(--detail-slide-easing-in),
+    transform 300ms var(--detail-slide-easing-in);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compare-chip-label,
+  .compare-chip-glyph {
+    transition: none;
+  }
 }
 
 html, body, #root {

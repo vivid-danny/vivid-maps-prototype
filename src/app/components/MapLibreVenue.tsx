@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { GeoJSONSource, Map as MaplibreMap } from 'maplibre-gl';
+import type { FilterSpecification, GeoJSONSource, Map as MaplibreMap } from 'maplibre-gl';
 import { useMapLibre } from '../seatMap/maplibre/useMapLibre';
 import { createVenueStyle } from '../seatMap/maplibre/createStyle';
 import { useFeatureState } from '../seatMap/maplibre/useFeatureState';
@@ -310,7 +310,7 @@ export function MapLibreVenue({
     if (!ready || !mapRef.current || seatableIds.length === 0) return;
     const map = mapRef.current;
 
-    const sectionFilter = ['in', ['get', 'id'], ['literal', seatableIds]] as const;
+    const sectionFilter: FilterSpecification = ['in', ['get', 'id'], ['literal', seatableIds]];
     map.setFilter(LAYER_SECTION, sectionFilter);
     map.setFilter(LAYER_SECTION_BASE, sectionFilter);
     map.setFilter(LAYER_SECTION_OUTLINE, sectionFilter);
@@ -320,7 +320,7 @@ export function MapLibreVenue({
     // Keep detail geometry visible for every seatable section we have model data for so
     // no-inventory rows/seats render unavailable instead of disappearing.
     const modeledSectionIds = [...effectiveModel.sectionDataById.keys()];
-    const rowSeatFilter = ['in', ['get', 'sectionId'], ['literal', modeledSectionIds]] as const;
+    const rowSeatFilter: FilterSpecification = ['in', ['get', 'sectionId'], ['literal', modeledSectionIds]];
     map.setFilter(LAYER_ROW, rowSeatFilter);
     map.setFilter(LAYER_ROW_HOVER_OVERLAY, rowSeatFilter);
     map.setFilter(LAYER_ROW_OUTLINE, rowSeatFilter);
@@ -370,7 +370,9 @@ export function MapLibreVenue({
     // Rows: visible in rows + seats
     setLayerVisibility(map, LAYER_ROW, (isRows || isSeats) ? 'visible' : 'none');
     setLayerVisibility(map, LAYER_ROW_HOVER_OVERLAY, (isRows || isSeats) ? 'visible' : 'none');
-    setLayerVisibility(map, LAYER_ROW_OUTLINE, (isRows || isSeats) ? 'visible' : 'none');
+    // Row outline is hidden: the borders between rows read as clutter against the row fills.
+    // Layer is left in the stack so it can be restored by flipping this back to the rows/seats check.
+    setLayerVisibility(map, LAYER_ROW_OUTLINE, 'none');
 
     // Row-selected-overlay: rows + seats (handles both row selection and cross-level parentMuted)
     setLayerVisibility(map, LAYER_ROW_SELECTED_OVERLAY, (isRows || isSeats) ? 'visible' : 'none');

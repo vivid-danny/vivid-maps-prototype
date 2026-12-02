@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { Perk, SortBy } from '../../seatMap/model/types';
-import { PERK_LABELS } from '../../seatMap/behavior/utils';
+import {
+  PILL_BASE,
+  PILL_OFF,
+  PILL_ON,
+  PerkFilterList,
+  PriceFilterList,
+  QuantityFilterList,
+  ZoneFilterList,
+} from './FilterLists';
+import type { Zone } from '../../seatMap/model/zones';
 
 type SheetPhase = 'closed' | 'entering' | 'open' | 'exiting';
 
@@ -12,6 +21,27 @@ interface FilterSheetProps {
   quantityFilter: number;
   onQuantityFilterChange: (qty: number) => void;
   onClose: () => void;
+  /** Which perks the venue actually has listings for. */
+  availablePerks: Perk[];
+  perkFilter: Set<Perk>;
+  onTogglePerk: (perk: Perk) => void;
+  availableZones: Zone[];
+  zoneFilter: Set<string>;
+  onToggleZone: (zoneId: string) => void;
+  maxPrice: number | null;
+  onMaxPriceChange: (maxPrice: number | null) => void;
+  minDealScore: number;
+  onMinDealScoreChange: (minDealScore: number) => void;
+  /** Clears perks, zones and quantity together — the sheet's Reset. */
+  onClearFilters: () => void;
+  /** Live count on the CTA, so a buyer can see when they've narrowed too far. */
+  resultCount: number;
+  /**
+   * `zones` is the dedicated Zones sheet the Zones chip opens on mobile; `all`
+   * is All Filters. One component rather than two, because the phase machine,
+   * the backdrop and the CTA bar are the whole of the chrome either way.
+   */
+  mode?: 'all' | 'zones';
 }
 
 const DEFAULT_SORT: SortBy = 'price';
@@ -22,28 +52,6 @@ const SORT_OPTIONS: Array<{ value: SortBy; label: string }> = [
   { value: 'dealScore', label: 'Deal Score' },
 ];
 
-/**
- * Production lists perks as checkbox rows — label plus a one-line description.
- * Decorative here: nothing in the prototype filters on them yet.
- */
-const PERK_FILTERS: Array<{ perk: Perk; description: string }> = [
-  { perk: 'front_of_section', description: 'Front row of the section with unobstructed views.' },
-  { perk: 'aisle', description: 'Easy in-and-out on the end of a row.' },
-  { perk: 'ada_accessible', description: 'ADA accessible seating with companion seats available.' },
-  { perk: 'food_and_drink', description: 'Includes complimentary food and beverages.' },
-  { perk: 'super_seller', description: 'Sold by a trusted, high-volume seller.' },
-  { perk: 'vip', description: 'VIP experience with premium amenities and exclusive access.' },
-];
-
-/**
- * Production's filter pill: 32px tall, 4px radius, Small/Regular label.
- * Selected is teal — teal/100 fill on a teal/600 border and label.
- */
-const PILL_BASE =
-  'flex h-8 items-center justify-center rounded-[4px] border px-3 text-small font-normal transition-colors';
-const PILL_OFF = 'border-line bg-white text-ink hover:bg-surface-50';
-const PILL_ON = 'border-[#086E88] bg-[#DAFAFB] text-[#086E88]';
-
 /** Titles/Title SM — 18/22.5 Bold. Production's section heading. */
 function SectionTitle({ children, hint }: { children: React.ReactNode; hint?: string }) {
   return (
@@ -51,46 +59,6 @@ function SectionTitle({ children, hint }: { children: React.ReactNode; hint?: st
       <h3 className="text-[18px] font-bold leading-[22.5px] text-ink">{children}</h3>
       {hint && <p className="text-small font-normal text-ink-muted">{hint}</p>}
     </div>
-  );
-}
-
-/**
- * Production's filter checkbox row: 20px box with a 4px radius, gray/200 when
- * empty and ui/primary/main when checked, then a bold label over a Small/Regular
- * description aligned to the label (28px in).
- */
-function CheckboxRow({
-  label,
-  description,
-  checked = false,
-  onChange,
-}: {
-  label: string;
-  description: string;
-  checked?: boolean;
-  onChange?: (checked: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      onClick={() => onChange?.(!checked)}
-      className={`flex w-full gap-2 text-left ${onChange ? 'cursor-pointer' : 'cursor-default'}`}
-    >
-      <span
-        aria-hidden
-        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] border ${
-          checked ? 'border-[#CE3197] bg-[#CE3197]' : 'border-line bg-white'
-        }`}
-      >
-        {checked && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
-      </span>
-      <span className="flex min-w-0 flex-col">
-        <span className="text-body font-bold leading-6 text-ink">{label}</span>
-        <span className="text-small font-normal text-ink-muted">{description}</span>
-      </span>
-    </button>
   );
 }
 
@@ -113,6 +81,19 @@ export function FilterSheet({
   quantityFilter,
   onQuantityFilterChange,
   onClose,
+  availablePerks,
+  perkFilter,
+  onTogglePerk,
+  availableZones,
+  zoneFilter,
+  onToggleZone,
+  maxPrice,
+  onMaxPriceChange,
+  minDealScore,
+  onMinDealScoreChange,
+  onClearFilters,
+  resultCount,
+  mode = 'all',
 }: FilterSheetProps) {
   const [phase, setPhase] = useState<SheetPhase>('closed');
 
@@ -149,8 +130,10 @@ export function FilterSheet({
 
   const handleReset = () => {
     onSortByChange(DEFAULT_SORT);
-    onQuantityFilterChange(DEFAULT_QUANTITY);
+    onClearFilters();
   };
+
+  const title = mode === 'zones' ? 'Zones' : 'All Filters';
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end">
@@ -164,13 +147,19 @@ export function FilterSheet({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="All Filters"
+        aria-label={title}
         className={`compare-sheet--${phase} relative flex max-h-[85vh] w-full min-h-0 flex-col overflow-hidden rounded-t-lg bg-white`}
         onAnimationEnd={handleAnimationEnd}
       >
         {/* Header — 56px, Title SM, bare close glyph */}
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-line-thin px-3">
-          <h2 className="text-[18px] font-bold leading-[22.5px] text-ink">All Filters</h2>
+          <h2
+            className={`text-[18px] font-bold leading-[22.5px] text-ink ${
+              mode === 'zones' ? 'flex-1 text-center' : ''
+            }`}
+          >
+            {title}
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -182,6 +171,10 @@ export function FilterSheet({
         </div>
 
         <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 py-4">
+          {mode === 'zones' ? (
+            <ZoneFilterList zones={availableZones} selected={zoneFilter} onToggle={onToggleZone} />
+          ) : (
+            <>
           <section className="flex flex-col gap-3">
             <SectionTitle>Sort by</SectionTitle>
             <div
@@ -209,51 +202,30 @@ export function FilterSheet({
 
           <section className="flex flex-col gap-3">
             <SectionTitle>Number of Tickets</SectionTitle>
-            <div className="grid grid-cols-4 gap-2">
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
-                const isActive = n === quantityFilter;
-                return (
-                  <button
-                    key={n}
-                    type="button"
-                    aria-label={`${n} ${n === 1 ? 'ticket' : 'tickets'}`}
-                    aria-pressed={isActive}
-                    onClick={() => onQuantityFilterChange(n)}
-                    className={`${PILL_BASE} w-full cursor-pointer ${isActive ? PILL_ON : PILL_OFF}`}
-                  >
-                    {n === 8 ? '8+' : n}
-                  </button>
-                );
-              })}
-            </div>
+            <QuantityFilterList quantity={quantityFilter} onQuantityChange={onQuantityFilterChange} />
           </section>
 
-          {/* Price and perks are visual only — the prototype has no data behind them. */}
           <section className="flex flex-col gap-3">
             <SectionTitle>Price per ticket</SectionTitle>
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 flex-1 items-center justify-center rounded-[4px] border border-line bg-white text-small font-normal text-ink">
-                $28
-              </span>
-              <span aria-hidden className="text-small font-normal text-ink">
-                –
-              </span>
-              <span className="flex h-8 flex-1 items-center justify-center rounded-[4px] border border-line bg-white text-small font-normal text-ink">
-                $1,350+
-              </span>
-            </div>
+            <PriceFilterList
+              maxPrice={maxPrice}
+              onMaxPriceChange={onMaxPriceChange}
+              minDealScore={minDealScore}
+              onMinDealScoreChange={onMinDealScoreChange}
+            />
           </section>
 
           <section className="flex flex-col gap-3">
             <SectionTitle>Premium Perks</SectionTitle>
-            <div className="flex flex-col gap-3">
-              {PERK_FILTERS.map(({ perk, description }) => (
-                <CheckboxRow key={perk} label={PERK_LABELS[perk]} description={description} />
-              ))}
-            </div>
+            <PerkFilterList perks={availablePerks} selected={perkFilter} onToggle={onTogglePerk} />
           </section>
+              <section className="flex flex-col gap-3">
+                <SectionTitle>Zones</SectionTitle>
+                <ZoneFilterList zones={availableZones} selected={zoneFilter} onToggle={onToggleZone} />
+              </section>
+            </>
+          )}
         </div>
-
         {/* CTA bar — 56px, Reset on gray/100, primary on ui/primary/main */}
         <div className="flex h-14 shrink-0 items-center gap-2 border-t border-line-thin px-3">
           <button
@@ -268,7 +240,7 @@ export function FilterSheet({
             onClick={onClose}
             className="h-10 flex-1 cursor-pointer rounded-[4px] bg-[#CE3197] text-body font-medium text-white transition-colors hover:bg-[#B72A86] active:bg-[#A02475]"
           >
-            View Results
+            View {resultCount} {resultCount === 1 ? 'Result' : 'Results'}
           </button>
         </div>
       </div>

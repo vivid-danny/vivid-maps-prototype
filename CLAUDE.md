@@ -9,6 +9,7 @@ npm install
 npm run dev
 npm run build
 npm run test
+npm run typecheck
 ```
 
 There is no dedicated lint script in `package.json`. Visual verification is still important for map changes.
@@ -24,6 +25,66 @@ There is no dedicated lint script in `package.json`. Visual verification is stil
 
 ## Architecture Notes
 
+- Which prototype is live comes from the pathname, resolved in `src/app/routes.ts`:
+  `/` and `/model-a` are comparison model A, `/model-b` is the decision tree, `/off` has no
+  comparison affordances, and `/zones` is the zone-inventory prototype. Unrecognized paths
+  fall through to model A. `?prototype=zones` still works as an alias.
+- The active comparison model deliberately does **not** live in `SeatMapConfig` and never
+  touches localStorage — a stored value that disagreed with the URL is the bug `?theme=`
+  already has. `App.tsx` holds it as state seeded from the pathname, pushes history when
+  the prototype panel's toggle changes it, and listens for `popstate`.
+- Model B's decision predicates are applied inside `useSeatMapPrototypeViewState` alongside
+  the quantity filter, so the venue map filters in step with the list. Sections with no
+  surviving listing paint as unavailable, exactly as the quantity filter makes them.
+- While a model-B question is active, `ListingsPanel` takes its order from an upstream
+  `rankIndex` and the sort control reads "Best Match" and is locked.
+- Price, Tickets, Perks and Zones are all real filters in the shared filter row, available
+  under **every** comparison model — A, B and off. They are applied in
+  `useSeatMapPrototypeViewState` through `matchesListingFilters` (`behavior/rules.ts`)
+  alongside quantity, so one definition of "available to this buyer" drives the list, the
+  pins, the seat assignments and the section paint. **Perks are AND** — two checked means a
+  listing with both — and **zones are OR**, because a section belongs to exactly one zone.
+  An empty set constrains nothing. Options come from the *unfiltered* `model.listings`, so
+  a menu never shrinks as the buyer narrows.
+- The Price dropdown holds two **radio** groups: a price band (`maxPrice`, cents,
+  **exclusive** — "Under $100" excludes $100.00) and a deal-score floor (`minDealScore`,
+  **inclusive** — "10.0 only" keeps exactly 10.0). Each group offers an explicit "Any"
+  rather than asking the buyer to un-pick their way back to no filter. The ladder runs
+  6.0 / 7.0 / 8.0 / 9.0 / 10.0, and each row's description names the word
+  `DealScorePill` prints at that floor, so the menu and the cards agree.
+- Control shape carries the rule: `CheckboxRow` for multi-select (perks, zones) and
+  `RadioRow` for one-of (price, deal score). Both are one `ChoiceRow` underneath, so the
+  row layout stays identical across the dropdowns and the mobile sheet.
+- On desktop every chip is a `FilterDropdown`; the only native `<select>` left is the mobile
+  quantity chip, and the only `StaticChip` left is the read-only quantity fallback for
+  callers that pass no `onQuantityFilterChange`.
+- Chips never shorten a label. They keep their intrinsic width, share only the row's
+  surplus, and the desktop row scrolls behind edge arrows (`ScrollRow`) once they stop
+  fitting. An arrow shows only while its direction can move; mobile scrolls by touch and
+  gets none.
+- Every chip reads the same way — its own name plus how many of *its* options are on
+  ("Zones (1)", "Price (2)"), never the selected option's name. The one exception is
+  quantity, which always holds a value and so shows it ("2 Tickets"), teal only away from
+  the default.
+- Zone id, buyer-facing label and color all come from `model/zones.ts`. `SectionConfig.zone`
+  holds a zone id and `getZoneColor` reads the same table, which is why `paintExpressions.ts`
+  and `SeatMapRoot`'s `zoneColorBySectionId` needed no change. The three zones are
+  `lower-box` (sections 1–98), `club-reserved` (200–299) and `upper-out-infield` (300–400);
+  996, 998 and 1000 are structural polygons and resolve to no zone.
+- Because a Best Match answer is itself a set of filters, changing a perk or zone **dismisses
+  and resets the active model-B question** (via `useDecisionTree`'s `reset`) and releases the
+  sort lock, while keeping the perk and zone selection. The wrapping happens on the callbacks
+  in `SeatMapRoot`, not in an effect watching filter state — that is what makes "changing a
+  filter resets, opening a menu doesn't" true.
+- New perks are derived from `hashString(listingId)`, not from the seeded `rng`.
+  `createListingFromGroup` runs in a loop on a shared generator, so an extra draw anywhere
+  in it shifts the next listing's price; a pinned price/dealScore test guards this.
+- A recommended listing is marked by a small badge over the card's seat view — "Best Match"
+  for rank 0, "Good Match" below it — and nothing else. The per-listing reason copy
+  (`DecisionQuestion.reason` and `recommendationReason`) is **deliberately unrendered**:
+  it is kept and tested so the writing survives the badge treatment. Do not document it as
+  something the card shows, and do not delete it as dead code — see
+  [DECISION_REASONS.md](./DECISION_REASONS.md), which also has the steps to bring it back.
 - The main map implementation lives in [src/app/components/MapLibreVenue.tsx](/Users/daniel.lopez/vividseats/vivid-maps-prototype/src/app/components/MapLibreVenue.tsx).
 - Map rendering is MapLibre layer-driven, not SVG DOM-driven.
 - Pins are MapLibre `Marker` overlays with React content.
@@ -31,16 +92,35 @@ There is no dedicated lint script in `package.json`. Visual verification is stil
 - Row and seat unavailable state is property-driven in the decorated detail GeoJSON.
 
 For availability-specific constraints, see [DETAIL_AVAILABILITY.md](./DETAIL_AVAILABILITY.md).
+For model B's kept-but-unrendered reason copy, see [DECISION_REASONS.md](./DECISION_REASONS.md).
 
 ## File Map
 
 ```text
+src/app/routes.ts
 src/app/components/MapLibreVenue.tsx
 src/app/seatMap/components/SeatMapRoot.tsx
+src/app/seatMap/decisionTree/
 src/app/seatMap/maplibre/
 src/app/seatMap/state/
 src/app/seatMap/mock/
 ```
+
+Model B (`src/app/seatMap/decisionTree/`):
+
+- `tree.ts` — the questions and their follow-ups, covered by `tree.test.ts`. **Placeholder
+  content**: which `Listing` fields each question keys off is provisional and expected to
+  change. There is deliberately no free-text entry — the buyer only ever picks from the
+  offered questions. A follow-up's `filter` is a pure per-listing predicate, so anything
+  about the *section around* a listing has to arrive as a field on the listing —
+  `sectionInventory` exists for exactly that.
+- `tree.test.ts` runs every shipped follow-up against the real generated model and fails any
+  that leaves fewer than 20 listings standing (10 with 2+ seats, the default quantity
+  filter). A chip a buyer can pick and get a blank map from is the failure mode it guards.
+- `ranking.ts` — pure filter-stack and ranking helpers, covered by `ranking.test.ts`.
+  `recommendationReason` has no caller by design; see [DECISION_REASONS.md](./DECISION_REASONS.md).
+- `useDecisionTree.ts` — selection and the loading beats.
+- `DecisionPanel.tsx` (desktop) / `DecisionSheet.tsx` (mobile) / `DecisionChips.tsx` (shared).
 
 Important MapLibre files:
 
@@ -54,15 +134,37 @@ Important MapLibre files:
 ## Accuracy Notes
 
 - Do not document row/seat unavailable state as `feature-state` driven.
+- No chip in the filter row is decorative any more. Price is a real two-control dropdown,
+  not a `StaticChip`, and all six `Perk` values land on listings. The mobile All Filters
+  sheet's price section is live too — there is no "$28 – $1,350+" display left.
+- There is no `tier-N-primary` zone slug and no `ZONE_TIER_COLORS`. Both were vestigial:
+  `getZoneColor` stripped the `-primary|-secondary|-tertiary` suffix before looking anything
+  up, so three sub-tiers always painted one color.
+- The model-B `premium-perks` question counts **location** perks only — `front_of_section`,
+  `aisle`, `vip`, `food_and_drink`. `super_seller` and `ada_accessible` are filterable but do
+  not participate in that question's filter or ranking. ADA is a `Perk` so it can be filtered,
+  not because it is an upgrade — do not offer it as a decision-tree perk follow-up.
+- `Listing` carries three derived fields beyond `dealScore`, all computed without touching the
+  seeded `rng` (a new draw in `createListingFromGroup` shifts every later listing's price):
+  `viewScore` (0–10, `model/viewScore.ts` — zone ceiling × row depth, front-of-section nudge,
+  obstruction penalty), `isObstructed` (hashed, ~8%) and `sectionInventory`
+  (`low | medium | high`, `model/inventory.ts` — quartiles of the venue's own seats-remaining
+  distribution, stamped after every section is built).
+- `best-view` ranks on `viewScore`, **not** on `-rowNumber`. That is what keeps a deep lower-box
+  listing ahead of a front-row upper-deck one.
+- The fourth question reads "What's going to sell out?" — not "What is about to go".
+- There is no deal-score follow-up at 10.0 and no view-score follow-up at 10.0: three listings
+  in the venue reach a 10.0 deal score, and the quantity filter empties that set.
 - Do not document row muting as `parentMuted` feature-state driven.
 - The hover-intent hook defaults to `0ms` — effectively immediate — for map and listings-panel
   hover, not a 100ms or 200ms delay. It still accepts a per-caller `delayMs` override, but no
   current caller passes one.
-- There is one comparison flow, not two. Listings are added from the ticket detail page's
-  Compare chip; the tray reopens from the compare button in the filter row. The second
-  interaction model (add from the listing card on hover / long-press, chips in a row under
-  the filters) was removed — do not document `comparisonModel`, `compareEnabled`, or
-  `ComparisonRow`.
+- There are two comparison models, selected by URL path, plus an off state. Model A is the
+  tray flow: listings are added from the ticket detail page's Compare chip and the tray
+  reopens from the compare button in the filter row. Model B is the decision tree: a
+  "Find my seats" chip opens a panel of plain-language questions that narrow and re-rank
+  both the list and the map. Under model B and off, model A's Compare chip is hidden.
+  Do not document `compareEnabled` or `ComparisonRow` — those were removed.
 
 ## Adding A Venue
 
@@ -79,6 +181,7 @@ Then add the new venue entry in:
 - [INTERACTION.md](./INTERACTION.md): current interaction and visual-state behavior
 - [DETAIL_AVAILABILITY.md](./DETAIL_AVAILABILITY.md): row/seat availability workflow
 - [ZONE_INVENTORY.md](./ZONE_INVENTORY.md): zone-only listing tiers (the `/zones` prototype)
+- [DECISION_REASONS.md](./DECISION_REASONS.md): model B's unrendered reason copy, and how to re-wire it
 - [PRODUCT.md](./PRODUCT.md): brand personality, users, emotional goals, anti-references
 - [DESIGN.md](./DESIGN.md): colors, typography, spacing, component patterns
 

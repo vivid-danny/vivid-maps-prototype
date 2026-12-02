@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import type { HoverState, LayoutMode, Listing, PinData, SeatMapModel, SelectionState, ViewMode } from '../model/types';
+import type { HoverState, LayoutMode, Listing, Perk, PinData, SeatMapModel, SelectionState, ViewMode } from '../model/types';
 import { EMPTY_HOVER, EMPTY_SELECTION } from '../model/types';
 import type { SeatMapController } from './useSeatMapController';
-import { clearHover, getToggledSelection } from '../behavior/rules';
+import { clearHover, getToggledSelection, matchesListingFilters, resolvePoleHover } from '../behavior/rules';
+import { PERK_LABELS } from '../behavior/utils';
+import { getAvailableZones } from '../model/zones';
 import { ROW_ZOOM_MIN } from '../maplibre/constants';
 import { deriveVisualSeatAssignments } from '../maplibre/deriveVisualSeatAssignments';
 
@@ -14,7 +16,18 @@ interface UseSeatMapPrototypeViewStateParams {
   currentScale: number;
   setCurrentScale: Dispatch<SetStateAction<number>>;
   navigateFn: (sel: SelectionState, zoom?: number) => void;
+  /**
+   * Extra narrowing from the comparison model, applied alongside the quantity
+   * filter. Model B's decision tree answers arrive here rather than downstream
+   * so the venue map filters in step with the list — same path, one definition
+   * of what's on offer.
+   */
+  decisionPredicates?: Array<(listing: Listing) => boolean>;
 }
+
+const NO_PREDICATES: Array<(listing: Listing) => boolean> = [];
+
+const DEFAULT_QUANTITY = 2;
 
 export function useSeatMapPrototypeViewState({
   model,
@@ -23,40 +36,91 @@ export function useSeatMapPrototypeViewState({
   currentScale,
   setCurrentScale,
   navigateFn,
+  decisionPredicates = NO_PREDICATES,
 }: UseSeatMapPrototypeViewStateParams) {
   const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
   const [hoverState, setHoverState] = useState<HoverState>(EMPTY_HOVER);
   const [showControls, setShowControls] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('listings');
-  const [quantityFilter, setQuantityFilter] = useState<number>(2);
+  const [quantityFilter, setQuantityFilter] = useState<number>(DEFAULT_QUANTITY);
+  const [perkFilter, setPerkFilter] = useState<Set<Perk>>(() => new Set());
+  const [zoneFilter, setZoneFilter] = useState<Set<string>>(() => new Set());
+  const [maxPrice, setMaxPrice] = useState<number | null>(null);
+  const [minDealScore, setMinDealScore] = useState(0);
 
-  const listings = useMemo(() => {
-    return model.listings.filter(l => l.quantityAvailable >= quantityFilter);
-  }, [model.listings, quantityFilter]);
-
-  const visualSeatAssignments = useMemo(() => {
-    const filteredListings = model.listings.filter((listing) => listing.quantityAvailable >= quantityFilter);
-    const filteredListingsBySection = new Map<string, Listing[]>();
-    for (const listing of filteredListings) {
-      const existing = filteredListingsBySection.get(listing.sectionId);
-      if (existing) {
-        existing.push(listing);
-      } else {
-        filteredListingsBySection.set(listing.sectionId, [listing]);
-      }
+  /**
+   * What the menus offer, derived from the venue rather than declared. These
+   * read the unfiltered listings on purpose: a menu that shrank as the buyer
+   * narrowed would hide the option they want to switch to.
+   */
+  const availablePerks = useMemo(() => {
+    const present = new Set<Perk>();
+    for (const listing of model.listings) {
+      for (const perk of listing.perks) present.add(perk);
     }
+    return (Object.keys(PERK_LABELS) as Perk[]).filter((perk) => present.has(perk));
+  }, [model.listings]);
 
-    return deriveVisualSeatAssignments({
-      ...model,
-      listings: filteredListings,
-      listingsBySection: filteredListingsBySection,
+  const availableZones = useMemo(() => getAvailableZones(model.listings), [model.listings]);
+
+  /**
+   * One definition of "available to this buyer", used by the list, the seat
+   * assignments, the pins and the map paint alike. Everything narrowing flows
+   * through here — nothing downstream re-derives it.
+   */
+  const matchesFilters = useCallback(
+    (listing: Listing) =>
+      matchesListingFilters(listing, {
+        quantity: quantityFilter,
+        perks: perkFilter,
+        zones: zoneFilter,
+        maxPrice,
+        minDealScore,
+      }) && decisionPredicates.every((predicate) => predicate(listing)),
+    [quantityFilter, perkFilter, zoneFilter, maxPrice, minDealScore, decisionPredicates],
+  );
+
+  // Replaced, never mutated — the memo chain downstream keys off set identity.
+  const togglePerk = useCallback((perk: Perk) => {
+    setPerkFilter((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(perk)) next.add(perk);
+      return next;
     });
-  }, [model, quantityFilter]);
+  }, []);
 
-  const selectedListing = useMemo(() => {
-    if (!selection.listingId) return null;
-    return listings.find((l) => l.listingId === selection.listingId) || null;
-  }, [listings, selection.listingId]);
+  const toggleZone = useCallback((zoneId: string) => {
+    setZoneFilter((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(zoneId)) next.add(zoneId);
+      return next;
+    });
+  }, []);
+
+  const clearFilters = useCallback(() => {
+    setPerkFilter(new Set());
+    setZoneFilter(new Set());
+    setQuantityFilter(DEFAULT_QUANTITY);
+    setMaxPrice(null);
+    setMinDealScore(0);
+  }, []);
+
+  /**
+   * How many of each dropdown's own options are on. The chips report their own
+   * count and nothing else, so a buyer reads every chip in the row the same way.
+   * Quantity counts as applied only away from its default — it always holds a
+   * value, so "2 Tickets" is the absence of a choice, not a choice.
+   */
+  const priceFilterCount = (maxPrice !== null ? 1 : 0) + (minDealScore > 0 ? 1 : 0);
+  const quantityFilterCount = quantityFilter === DEFAULT_QUANTITY ? 0 : 1;
+
+  const hasActiveFilters =
+    perkFilter.size > 0 || zoneFilter.size > 0 || priceFilterCount > 0 || quantityFilterCount > 0;
+
+  const listings = useMemo(
+    () => model.listings.filter(matchesFilters),
+    [model.listings, matchesFilters],
+  );
 
   const listingsBySection = useMemo(() => {
     const map = new Map<string, Listing[]>();
@@ -68,14 +132,27 @@ export function useSeatMapPrototypeViewState({
     return map;
   }, [listings]);
 
+  const visualSeatAssignments = useMemo(() => {
+    return deriveVisualSeatAssignments({
+      ...model,
+      listings,
+      listingsBySection,
+    });
+  }, [model, listings, listingsBySection]);
+
+  const selectedListing = useMemo(() => {
+    if (!selection.listingId) return null;
+    return listings.find((l) => l.listingId === selection.listingId) || null;
+  }, [listings, selection.listingId]);
+
   const pinsBySection = useMemo(() => {
     const map = new Map<string, PinData[]>();
     for (const [sectionId, pins] of model.pinsBySection) {
-      const filtered = pins.filter(p => p.listing.quantityAvailable >= quantityFilter);
+      const filtered = pins.filter((p) => matchesFilters(p.listing));
       if (filtered.length > 0) map.set(sectionId, filtered);
     }
     return map;
-  }, [model.pinsBySection, quantityFilter]);
+  }, [model.pinsBySection, matchesFilters]);
 
   // Clear selected listing if it gets filtered out by quantity change
   useEffect(() => {
@@ -196,22 +273,7 @@ export function useSeatMapPrototypeViewState({
   }, [layoutMode]);
 
   const handlePolePosition = useCallback((listing: Listing | null) => {
-    if (listing) {
-      setHoverState((prev) => {
-        if (layoutMode !== 'mobile' && prev.source === 'pointer') return prev;
-        return {
-          listingId: listing.listingId,
-          sectionId: listing.sectionId,
-          rowId: listing.rowId ?? null,
-          source: 'pole',
-        };
-      });
-    } else {
-      setHoverState((prev) => {
-        if (prev.source !== 'pole') return prev;
-        return { ...EMPTY_HOVER };
-      });
-    }
+    setHoverState((prev) => resolvePoleHover(prev, listing, layoutMode));
   }, [layoutMode]);
 
   const clearSelectionState = useCallback(() => {
@@ -222,8 +284,8 @@ export function useSeatMapPrototypeViewState({
 
   const resetViewState = useCallback(() => {
     clearSelectionState();
-    setQuantityFilter(2);
-  }, [clearSelectionState]);
+    clearFilters();
+  }, [clearSelectionState, clearFilters]);
 
   return {
     selection,
@@ -237,6 +299,20 @@ export function useSeatMapPrototypeViewState({
     pinsBySection,
     quantityFilter,
     setQuantityFilter,
+    perkFilter,
+    zoneFilter,
+    maxPrice,
+    setMaxPrice,
+    minDealScore,
+    setMinDealScore,
+    priceFilterCount,
+    quantityFilterCount,
+    togglePerk,
+    toggleZone,
+    clearFilters,
+    hasActiveFilters,
+    availablePerks,
+    availableZones,
     setShowControls,
     setSelection,
     clearSelectionState,

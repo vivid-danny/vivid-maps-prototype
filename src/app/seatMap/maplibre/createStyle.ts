@@ -73,29 +73,30 @@ export function createVenueStyle(options: StyleOptions): StyleSpecification {
     mapBackground, sectionBase, rowStrokeColor, rowFillColor, overlays,
   } = options;
 
-  // Shared zoom-interpolated size expressions — seat radius and connector width scale at the
-  // same exponential rate so they stay proportional across zoom levels.
   // Seat sizing ramps.
   //
-  // Seat spacing is fixed in geographic units, so anything drawn on top of it has to grow
-  // at the same rate as the ground to stay in register: 2x per zoom level. groundScale()
+  // Seat spacing is fixed in geographic units, so anything drawn on top of it has to grow at
+  // the same rate as the ground to stay in register: 2x per zoom level. groundScale()
   // enforces that by deriving the z20 anchor from the detail-entry anchor, which makes
   // ['exponential', 2] interpolation collapse to exactly radius = entry * 2^(zoom - entry).
-  // (The old ramp grew 14.7x across a 128x span, so seats read as solid bars at the zoom
-  // they appeared and as specks at z20.)
+  //
+  // Measured seat pitch in this venue is 14 CSS px at z15 (7 at z14, 28 at z16, 112 at z18),
+  // so SEAT_RADIUS_ENTRY is set to hold diameter at roughly 55% of that pitch at every zoom:
+  // dots read as dots with daylight between them, at detail entry and at max zoom alike.
   //
   // Below the crossover a seat's real footprint is sub-pixel, so register has to yield to
-  // legibility: every ramp holds a flat floor from ROW_ZOOM_MIN (where displayMode already
-  // flips to 'seats') up to the zoom at which the proportional curve overtakes that floor,
-  // then tracks the ground. Defining the crossover as the point where the two are equal
-  // makes the curve continuous and keeps the 2x-per-level rate exact above it.
+  // legibility: every ramp holds a flat floor from ROW_ZOOM_MIN up to the zoom at which the
+  // proportional curve overtakes that floor, then tracks the ground. Defining the crossover
+  // as the point where the two are equal makes the curve continuous and keeps the
+  // 2x-per-level rate exact above it.
   //
-  // Two knobs: SEAT_RADIUS_FLOOR is the on-screen seat size at low detail zoom (what you
-  // see the moment seats appear); SEAT_RADIUS_ENTRY sets the ground-proportional rate and
-  // therefore the size at deep zoom. Connector width and selected stroke are held at fixed
-  // fractions of both so the marks stay in proportion.
-  const SEAT_RADIUS_ENTRY = 0.35;
-  const SEAT_RADIUS_FLOOR = 3;
+  // Two knobs: SEAT_RADIUS_FLOOR is the minimum on-screen seat size at low detail zoom;
+  // SEAT_RADIUS_ENTRY sets the ground-proportional rate and therefore the size everywhere
+  // above the crossover (z14.1 at these values, i.e. nearly the whole seat range).
+  // Connector width and selected stroke are held at fixed fractions of both so the marks
+  // stay in proportion.
+  const SEAT_RADIUS_ENTRY = 0.95;
+  const SEAT_RADIUS_FLOOR = 2;
   const SEAT_CROSSOVER_ZOOM = ROW_ZOOM_MIN + Math.log2(SEAT_RADIUS_FLOOR / SEAT_RADIUS_ENTRY);
 
   const groundScale = (fraction: number): ExpressionSpecification => [
@@ -109,13 +110,16 @@ export function createVenueStyle(options: StyleOptions): StyleSpecification {
   const CONNECTOR_WIDTH_EXPR = groundScale(0.6);
   const SEAT_SELECTED_STROKE_EXPR = groundScale(0.2);
 
-  // Hit target must NOT follow the ground — a 2.8px tap target at z16 is unusable. Held at a
-  // 10px floor until the seat itself outgrows it (~z18), then tracks the seat. Zoom
-  // expressions can't nest inside ['max'], so the floor is baked into the stops.
+  // Hit target must NOT follow the ground down — a 2px tap target at z14 is unusable. Held
+  // at a 10px floor until the seat itself outgrows it, then tracks the seat. Zoom
+  // expressions can't nest inside ['max'], so the floor is baked into the stops; the handoff
+  // zoom is derived from SEAT_RADIUS_ENTRY so it stays correct when the ramp is retuned.
+  const SEAT_HIT_FLOOR = 10;
+  const SEAT_HIT_CROSSOVER_ZOOM = ROW_ZOOM_MIN + Math.log2(SEAT_HIT_FLOOR / SEAT_RADIUS_ENTRY);
   const SEAT_INTERACTION_RADIUS_EXPR: ExpressionSpecification = [
     'interpolate', ['exponential', 2], ['zoom'],
-    ROW_ZOOM_MIN, 10,
-    18, 10,
+    ROW_ZOOM_MIN, SEAT_HIT_FLOOR,
+    SEAT_HIT_CROSSOVER_ZOOM, SEAT_HIT_FLOOR,
     20, SEAT_RADIUS_ENTRY * 2 ** (20 - ROW_ZOOM_MIN),
   ];
   const connectorHoverColor = (theme === 'zone' || theme === 'deal')

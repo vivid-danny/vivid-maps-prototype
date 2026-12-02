@@ -16,6 +16,8 @@ interface TicketDetailProps {
   onBack: () => void;
   /** Returns to the list with this listing's section selected. */
   onSeeAllInSection?: () => void;
+  /** Model A's add-to-tray affordance. Hidden under model B and off. */
+  showCompare?: boolean;
   isCompared: boolean;
   comparedCount: number;
   isComparisonFull: boolean;
@@ -31,6 +33,7 @@ export function TicketDetail({
   initialQuantity,
   onBack,
   onSeeAllInSection,
+  showCompare = true,
   isCompared,
   comparedCount,
   isComparisonFull,
@@ -48,6 +51,7 @@ export function TicketDetail({
           sectionLabel={listing.sectionLabel}
           layoutMode={layoutMode}
           onBack={onBack}
+          showCompare={showCompare}
           isCompared={isCompared}
           comparedCount={comparedCount}
           isComparisonFull={isComparisonFull}

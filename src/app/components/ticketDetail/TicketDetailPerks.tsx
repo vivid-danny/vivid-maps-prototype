@@ -8,7 +8,14 @@ interface TicketDetailPerksProps {
   perks: Perk[];
 }
 
-const PERK_DESCRIPTIONS: Record<Exclude<Perk, 'aisle'>, string> = {
+/**
+ * Shared with the Perks filter menus, which is why aisle has a generic entry
+ * here. The detail page still overrides it below with a listing-specific line —
+ * the caveat about buying every seat on the map only makes sense beside one
+ * listing's quantity.
+ */
+export const PERK_DESCRIPTIONS: Record<Perk, string> = {
+  aisle: 'Easy in-and-out on the end of a row.',
   front_of_section: 'Front row of the section with unobstructed views.',
   ada_accessible: 'ADA accessible seating with companion seats available.',
   food_and_drink: 'Includes complimentary food and beverages.',
@@ -16,7 +23,7 @@ const PERK_DESCRIPTIONS: Record<Exclude<Perk, 'aisle'>, string> = {
   vip: 'VIP experience with premium amenities and exclusive access.',
 };
 
-const PERK_ICONS: Record<Perk, typeof Armchair> = {
+export const PERK_ICONS: Record<Perk, typeof Armchair> = {
   aisle: Armchair,
   front_of_section: Sparkles,
   ada_accessible: Accessibility,

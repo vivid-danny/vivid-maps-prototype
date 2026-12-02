@@ -21,6 +21,9 @@ function createListing(listingId: string, price = 10000): Listing {
     seatViewUrl: 'seat-view.png',
     perks: [],
     dealScore: 5.5,
+    viewScore: 5,
+    isObstructed: false,
+    sectionInventory: 'medium',
     quantityAvailable: 2,
     feePerTicket: 1000,
     delivery: {

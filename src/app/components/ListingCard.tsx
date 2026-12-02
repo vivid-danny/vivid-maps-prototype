@@ -1,7 +1,8 @@
 import { memo, useState, type CSSProperties } from 'react';
+import { Sparkles } from 'lucide-react';
 import type { Listing } from '../seatMap/model/types';
 import { useHoverIntent } from './useHoverIntent';
-import { formatPrice, PERK_LABELS } from '../seatMap/behavior/utils';
+import { formatPrice } from '../seatMap/behavior/utils';
 import { resolveInteractionState } from '../seatMap/behavior/visualState';
 import { MetaLine } from './listingRow/MetaLine';
 import { PriceStack } from './listingRow/PriceStack';
@@ -19,8 +20,18 @@ const CARD_COLORS: Record<string, { bg: string; border: string }> = {
   selected:  { bg: '#F6F6FB', border: '#717488' },
 };
 
+/**
+ * Why the system put this listing on top. Model B only — model A and off pass
+ * nothing and the card renders exactly as it did before.
+ */
+export interface ListingRecommendation {
+  /** 0-indexed position in the ranked set. */
+  rank: number;
+}
+
 interface ListingCardProps {
   listing: Listing;
+  recommendation?: ListingRecommendation | null;
   isSelected: boolean;
   isHovered: boolean;
   /** Zone color for the accent bar, or null when the map isn't zone-colored. */
@@ -34,6 +45,7 @@ interface ListingCardProps {
 
 function ListingCardInner({
   listing,
+  recommendation = null,
   isSelected,
   isHovered,
   accentColor,
@@ -86,12 +98,22 @@ function ListingCardInner({
       style={rowStyle}
     >
       {/* Seat view — a fixed lane so the text block starts on the same line in every row */}
-      <div className="h-full w-[100px] shrink-0 border-y" style={edgeStyle}>
+      <div className="relative h-full w-[100px] shrink-0 border-y" style={edgeStyle}>
         <img
           src={listing.seatViewUrl}
           alt={`View from Section ${listing.sectionLabel}`}
           className="h-full w-full object-cover"
         />
+        {/* Sized to sit inside the 100px lane — a badge that overhung the photo
+            would read as a banner across the row instead of a mark on the view. */}
+        {recommendation && (
+          <span className="absolute bottom-1 left-1 flex max-w-[calc(100%-8px)] items-center gap-0.5 rounded-[3px] bg-[#CE3197] py-px pl-1 pr-1.5 text-[10px] font-bold leading-[14px] text-white">
+            <Sparkles className="size-2.5 shrink-0" strokeWidth={2.5} />
+            <span className="truncate">
+              {recommendation.rank === 0 ? 'Best Match' : 'Good Match'}
+            </span>
+          </span>
+        )}
       </div>
 
       <div className="flex min-w-0 grow items-center overflow-hidden border-y" style={edgeStyle}>
@@ -101,11 +123,10 @@ function ListingCardInner({
           <p className="truncate text-small font-medium text-ink">{locationLabel}</p>
           <MetaLine
             parts={[
-              listing.rowNumber === null ? null : { text: `Row ${listing.rowNumber}`, bold: true },
+              listing.rowNumber === null ? null : { text: `Row ${listing.rowNumber}` },
               {
                 text: `${listing.quantityAvailable} ${listing.quantityAvailable === 1 ? 'ticket' : 'tickets'}`,
               },
-              ...listing.perks.map((perk) => ({ text: PERK_LABELS[perk] })),
             ]}
           />
           {isLowestInSection && (

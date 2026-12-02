@@ -1,4 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { Sparkles } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { Listing, SelectionState, HoverState, SortBy } from '../seatMap/model/types';
 import { ListingCard } from './ListingCard';
@@ -20,6 +22,33 @@ interface ListingsPanelProps {
   onHoverListing: (listing: Listing | null) => void;
   disableHover?: boolean;
   onPolePosition?: (listing: Listing | null) => void;
+  /**
+   * Perks, zones and quantity composed can empty the list, which the quantity
+   * picker alone never could. When they have, the buyer needs a way out that
+   * doesn't require guessing which filter did it.
+   */
+  hasActiveFilters?: boolean;
+  onClearFilters?: () => void;
+  /**
+   * listingId -> position in an upstream ranking. Present only while a model-B
+   * question is active: the question supplies the order, so `sortBy` steps aside
+   * and the header reads "Best Match".
+   */
+  rankIndex?: Map<string, number> | null;
+  /** How many of the listings on screen earn a Best Match badge. */
+  recommendedCount?: number;
+  /**
+   * Changes whenever the ranking changes, to replay the re-rank animation. The
+   * list fades and rises as a whole rather than staggering per card — a windowed
+   * list would re-fire a per-card stagger every time a row recycled on scroll.
+   */
+  rerankKey?: string | null;
+  /**
+   * Set while a model-B answer is being "worked out". The list is replaced by a
+   * spinner for the beat — swapping results in without it would land before the
+   * buyer had registered that anything happened.
+   */
+  loadingLabel?: string | null;
 }
 
 export function ListingsPanel({
@@ -35,6 +64,12 @@ export function ListingsPanel({
   onHoverListing,
   disableHover,
   onPolePosition,
+  hasActiveFilters = false,
+  onClearFilters,
+  rankIndex = null,
+  recommendedCount = 0,
+  rerankKey = null,
+  loadingLabel = null,
 }: ListingsPanelProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [containerMounted, setContainerMounted] = useState(false);
@@ -64,13 +99,18 @@ export function ListingsPanel({
 
   const sortedListings = useMemo(() => {
     const sorted = [...filteredListings];
-    if (sortBy === 'price') {
+    // An active question owns the order — ranking the best matches to the top is
+    // the whole point of answering it, so it wins over the sort control.
+    if (rankIndex) {
+      const LAST = Number.MAX_SAFE_INTEGER;
+      sorted.sort((a, b) => (rankIndex.get(a.listingId) ?? LAST) - (rankIndex.get(b.listingId) ?? LAST));
+    } else if (sortBy === 'price') {
       sorted.sort((a, b) => a.price - b.price);
     } else {
       sorted.sort((a, b) => b.dealScore - a.dealScore);
     }
     return sorted;
-  }, [filteredListings, sortBy]);
+  }, [filteredListings, sortBy, rankIndex]);
 
   /**
    * Production flags the cheapest listing in each section. Nothing in the model
@@ -113,7 +153,7 @@ export function ListingsPanel({
   return (
     <div className={`flex flex-col min-h-0 bg-white ${className}`}>
       {/* Header — Figma listings header: 24px row, Small/Bold count + borderless sort */}
-      {showHeader && (
+      {showHeader && !loadingLabel && (
       <div className="flex h-6 shrink-0 items-center gap-2 bg-white mb-4">
         <h2 className="min-w-0 flex-1 truncate text-small font-bold text-ink">
           {sortedListings.length} {sortedListings.length === 1 ? 'Listing' : 'Listings'}
@@ -125,7 +165,9 @@ export function ListingsPanel({
         </h2>
         {/* Sort: styled label + Figma sort icon, with the native <select> laid transparently over it */}
         <div className="relative flex shrink-0 items-center gap-1 rounded text-small text-ink has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-[#D63384]">
-          <span className="whitespace-nowrap">{sortBy === 'price' ? 'Lowest Price' : 'Deal Score'}</span>
+          <span className="whitespace-nowrap">
+            {rankIndex ? 'Best Match' : sortBy === 'price' ? 'Lowest Price' : 'Deal Score'}
+          </span>
           <span aria-hidden className="relative h-6 w-2 shrink-0">
             <img
               src="/icons/sort.svg"
@@ -137,8 +179,9 @@ export function ListingsPanel({
           <select
             aria-label="Sort listings"
             value={sortBy}
+            disabled={!!rankIndex}
             onChange={(e) => onSortByChange(e.target.value as SortBy)}
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
           >
             <option value="price">Lowest Price</option>
             <option value="dealScore">Deal Score</option>
@@ -152,12 +195,46 @@ export function ListingsPanel({
         ref={scrollContainerCallbackRef}
         className="flex-1 overflow-y-auto no-scrollbar"
       >
-        {sortedListings.length === 0 ? (
-          <div className="text-center text-gray-400 text-sm py-8">
-            {selection.sectionId ? 'No tickets in this section' : 'No tickets available'}
+        {loadingLabel ? (
+          <div className="flex h-full flex-col items-center justify-center gap-4 py-20">
+            <div className="flex items-center gap-2">
+              <motion.div
+                animate={{ rotate: 360 }}
+                transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+                className="size-6"
+              >
+                <Sparkles className="size-full text-[#CE3197]" />
+              </motion.div>
+              <p className="text-body font-medium text-ink-muted">{loadingLabel}</p>
+            </div>
+          </div>
+        ) : sortedListings.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 py-8 text-center">
+            <p className="text-sm text-gray-400">
+              {hasActiveFilters && onClearFilters
+                ? 'No tickets match these filters.'
+                : rankIndex
+                  ? 'No matches for this filter. Try a different option.'
+                  : selection.sectionId
+                    ? 'No tickets in this section'
+                    : 'No tickets available'}
+            </p>
+            {hasActiveFilters && onClearFilters && (
+              <button
+                type="button"
+                onClick={onClearFilters}
+                className="cursor-pointer rounded-[4px] border border-line bg-white px-3 py-1.5 text-small font-medium text-ink transition-colors hover:bg-surface-50"
+              >
+                Clear filters
+              </button>
+            )}
           </div>
         ) : (
-          <div
+          <motion.div
+            key={rerankKey ?? 'unranked'}
+            initial={rerankKey ? { opacity: 0, y: 16 } : false}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
             style={{
               height: virtualizer.getTotalSize(),
               width: '100%',
@@ -181,6 +258,9 @@ export function ListingsPanel({
                 >
                   <ListingCard
                     listing={listing}
+                    recommendation={
+                      virtualRow.index < recommendedCount ? { rank: virtualRow.index } : null
+                    }
                     isSelected={listing.listingId === selection.listingId}
                     isHovered={listing.listingId === hoverState.listingId}
                     accentColor={zoneColorBySectionId.get(listing.sectionId) ?? null}
@@ -192,7 +272,7 @@ export function ListingsPanel({
                 </div>
               );
             })}
-          </div>
+          </motion.div>
         )}
       </div>
     </div>

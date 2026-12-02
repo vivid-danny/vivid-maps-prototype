@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildRowSelection, buildSectionSelection, getToggledSelection } from './rules';
+import { buildRowSelection, buildSectionSelection, getToggledSelection, matchesListingFilters } from './rules';
+import type { ListingFilters } from './rules';
 import { EMPTY_SELECTION } from '../model/types';
-import type { SelectionState } from '../model/types';
+import type { Listing, Perk, SelectionState } from '../model/types';
 
 function seatSelection(
   sectionId: string,
@@ -72,5 +73,69 @@ describe('getToggledSelection', () => {
       const next = seatSelection('214', '6', 'listing-2', ['214:6:s1']);
       expect(getToggledSelection(previous, next)).toEqual(next);
     });
+  });
+});
+
+describe('matchesListingFilters', () => {
+  const unconstrained: ListingFilters = {
+    quantity: 1,
+    perks: new Set<Perk>(),
+    zones: new Set<string>(),
+    maxPrice: null,
+    minDealScore: 0,
+  };
+
+  const listing = (over: Partial<Listing>) =>
+    ({ sectionId: '1', perks: [], quantityAvailable: 4, price: 4200, dealScore: 7.5, ...over }) as Listing;
+
+  it('treats empty sets as no constraint', () => {
+    expect(matchesListingFilters(listing({}), unconstrained)).toBe(true);
+  });
+
+  it('requires every selected perk', () => {
+    const filters = { ...unconstrained, perks: new Set<Perk>(['aisle', 'vip']) };
+
+    expect(matchesListingFilters(listing({ perks: ['aisle', 'vip'] }), filters)).toBe(true);
+    expect(matchesListingFilters(listing({ perks: ['aisle'] }), filters)).toBe(false);
+  });
+
+  it('accepts any selected zone', () => {
+    const filters = { ...unconstrained, zones: new Set(['lower-box', 'club-reserved']) };
+
+    expect(matchesListingFilters(listing({ sectionId: '204' }), filters)).toBe(true);
+    expect(matchesListingFilters(listing({ sectionId: '306' }), filters)).toBe(false);
+  });
+
+  it('excludes a listing whose section has no zone when zones are selected', () => {
+    const filters = { ...unconstrained, zones: new Set(['lower-box']) };
+
+    expect(matchesListingFilters(listing({ sectionId: '996' }), filters)).toBe(false);
+  });
+
+  it('keeps a listing whose section has no zone when no zone is selected', () => {
+    expect(matchesListingFilters(listing({ sectionId: '996' }), unconstrained)).toBe(true);
+  });
+
+  it('composes with quantity', () => {
+    expect(matchesListingFilters(listing({ quantityAvailable: 2 }), { ...unconstrained, quantity: 4 })).toBe(false);
+  });
+
+  /** "Under $100" means under — a $100.00 ticket is not under $100. */
+  it('keeps only listings strictly under the price band', () => {
+    const filters = { ...unconstrained, maxPrice: 10_000 };
+
+    expect(matchesListingFilters(listing({ price: 9_999 }), filters)).toBe(true);
+    expect(matchesListingFilters(listing({ price: 10_000 }), filters)).toBe(false);
+  });
+
+  it('keeps listings at or above the deal score floor', () => {
+    const filters = { ...unconstrained, minDealScore: 7 };
+
+    expect(matchesListingFilters(listing({ dealScore: 7 }), filters)).toBe(true);
+    expect(matchesListingFilters(listing({ dealScore: 6.9 }), filters)).toBe(false);
+  });
+
+  it('treats a null band and a zero floor as no constraint', () => {
+    expect(matchesListingFilters(listing({ price: 120_000, dealScore: 0 }), unconstrained)).toBe(true);
   });
 });

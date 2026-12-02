@@ -3,6 +3,9 @@ import { createSeededRandom } from './seededRandom';
 import { hashString } from '../behavior/utils';
 import { buildSeatFeatureId } from '../model/ids';
 import { isAisleListing } from '../model/perks';
+import { getZone } from '../model/zones';
+import { computeViewScore } from '../model/viewScore';
+import { assignSectionInventory } from '../model/inventory';
 import seatViewImg from '../../../assets/seatView.png';
 import type {
   SeatMapModel,
@@ -44,27 +47,25 @@ const VENUE_EVENT_INFO: EventInfo = {
   venueAddress: '333 W Camden St, Baltimore, MD 21201',
 };
 
-// Zone assignment: Camden Yards sections mapped to match production zone colors
-function getZoneName(sectionId: string): string {
-  const num = parseInt(sectionId, 10);
-  if (isNaN(num)) {
-    const lower = sectionId.toLowerCase();
-    if (/vip|suite|premium|club/.test(lower)) return 'tier-1-primary';
-    if (/field|floor|pit/.test(lower)) return 'tier-2-primary';
-    if (/mezzanine|loge|terrace/.test(lower)) return 'tier-3-primary';
-    if (/upper|bleacher|nosebleed/.test(lower)) return 'tier-5-primary';
-    if (/general|ga|standing/.test(lower)) return 'alt-mid';
-    const tier = (hashString(sectionId) % 5) + 1;
-    return `tier-${tier}-primary`;
-  }
+/**
+ * Super Seller is a seller trait, so it's scattered. VIP tracks premium
+ * inventory loosely rather than being confined to one zone — a zone filter that
+ * can never co-occur with a perk filter is a dead combination by construction.
+ * ADA seating is located, not scattered, so it belongs to whole sections.
+ */
+const SUPER_SELLER_PERCENT = 20;
+/** Obstruction is a property of the seat, so it scatters like a seller trait. */
+const OBSTRUCTED_PERCENT = 8;
+const VIP_PERCENT = 8;
+const ADA_SECTION_IDS = new Set([
+  '14', '26', '47',       // lower box
+  '214', '246', '278',    // club reserved
+  '316', '344', '372',    // upper out/infield
+]);
 
-  const subTiers = ['primary', 'secondary', 'tertiary'] as const;
-  const sub = subTiers[num % 3]!;
-
-  if (num >= 1 && num <= 98) return `tier-1-${sub}`;       // lower bowl (pink)
-  if (num >= 200 && num <= 299) return `tier-2-${sub}`;   // club level (green)
-  if (num >= 300 && num <= 400) return `tier-3-${sub}`;   // upper deck (blue)
-  return 'alt-far';
+/** A stable 0–99 for one listing and one perk, independent of the rng sequence. */
+function percentileFor(listingId: string, salt: string): number {
+  return Math.abs(hashString(`${listingId}-${salt}`)) % 100;
 }
 
 function getPriceRange(sectionId: string): [number, number] {
@@ -487,6 +488,23 @@ function createListingFromGroup(
   const dealScore =
     Math.round(Math.max(0, Math.min(10, posScore + priceScore + DEAL_SCORE_BIAS + (rng.random() - 0.5))) * 10) / 10;
 
+  // Derived from the listing id, not drawn from `rng`. This function is called
+  // in a loop on a shared generator, so an extra draw anywhere in it — even
+  // after the last existing one — shifts every subsequent listing's price and
+  // deal score. Hashing is deterministic and costs the sequence nothing.
+  if (percentileFor(listingId, 'seller') < SUPER_SELLER_PERCENT) perks.push('super_seller');
+  if (percentileFor(listingId, 'vip') < VIP_PERCENT) perks.push('vip');
+  if (ADA_SECTION_IDS.has(sectionId)) perks.push('ada_accessible');
+
+  const isObstructed = percentileFor(listingId, 'obstructed') < OBSTRUCTED_PERCENT;
+  const viewScore = computeViewScore({
+    sectionId,
+    rowNumber: group.rowNumber,
+    numRows,
+    isFrontOfSection: perks.includes('front_of_section'),
+    isObstructed,
+  });
+
   const listing: Listing = {
     listingId,
     sectionId,
@@ -498,6 +516,10 @@ function createListingFromGroup(
     seatViewUrl: seatViewImg,
     perks,
     dealScore,
+    viewScore,
+    isObstructed,
+    // Stamped once every section's listings are known — see `assignSectionInventory`.
+    sectionInventory: 'medium',
     quantityAvailable: group.quantityAvailable,
     feePerTicket,
     delivery,
@@ -608,7 +630,7 @@ export function createManifestSeatMapModel(): SeatMapModel {
       seatsPerRow: maxSeatsPerRow,
       x: 0,
       y: 0,
-      zone: getZoneName(sectionId),
+      zone: getZone(sectionId)?.id,
     };
     sections.push(sectionConfig);
 
@@ -704,6 +726,8 @@ export function createManifestSeatMapModel(): SeatMapModel {
       listingsBySection.set(listing.sectionId, [listing]);
     }
   }
+
+  assignSectionInventory(listingsBySection);
 
   const mapConfig: MapConfig = {
     id: 'camden-yards',

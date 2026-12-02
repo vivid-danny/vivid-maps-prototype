@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Columns3, Plus } from 'lucide-react';
 import type { LayoutMode } from '../../seatMap/model/types';
 import { MAX_COMPARISON } from '../../seatMap/behavior/comparison';
@@ -7,12 +8,17 @@ interface TicketDetailHeaderProps {
   sectionLabel: string;
   layoutMode: LayoutMode;
   onBack: () => void;
+  /** Model A's add-to-tray affordance. Hidden under model B and off. */
+  showCompare?: boolean;
   isCompared: boolean;
   comparedCount: number;
   isComparisonFull: boolean;
   onToggleCompare: () => void;
   onViewComparisons: () => void;
 }
+
+/** Keep in step with the .compare-tray-chip-- animations in styles/index.css. */
+const COMPARE_TRAY_CHIP_MS = 300;
 
 /**
  * Production floats these controls on the photo as white chips: 32px tall, 8px
@@ -27,6 +33,7 @@ export function TicketDetailHeader({
   sectionLabel,
   layoutMode,
   onBack,
+  showCompare = true,
   isCompared,
   comparedCount,
   isComparisonFull,
@@ -34,6 +41,30 @@ export function TicketDetailHeader({
   onViewComparisons,
 }: TicketDetailHeaderProps) {
   const isAtCapacity = isComparisonFull && !isCompared;
+  // The tray chip has to outlive its own count to animate away, so it keeps the
+  // last non-zero count to label itself with while it slides back under Compare.
+  const [trayPhase, setTrayPhase] = useState<'absent' | 'entering' | 'open' | 'exiting'>(
+    comparedCount > 0 ? 'open' : 'absent',
+  );
+  const lastTrayCount = useRef(comparedCount);
+  if (comparedCount > 0) lastTrayCount.current = comparedCount;
+
+  useEffect(() => {
+    if (comparedCount > 0) {
+      setTrayPhase((phase) => (phase === 'absent' || phase === 'exiting' ? 'entering' : phase));
+      return;
+    }
+    setTrayPhase((phase) => (phase === 'absent' ? phase : 'exiting'));
+  }, [comparedCount]);
+
+  useEffect(() => {
+    if (trayPhase !== 'entering' && trayPhase !== 'exiting') return;
+    const settled = trayPhase === 'entering' ? 'open' : 'absent';
+    const timer = window.setTimeout(() => setTrayPhase(settled), COMPARE_TRAY_CHIP_MS);
+    return () => window.clearTimeout(timer);
+  }, [trayPhase]);
+
+  const trayCount = comparedCount > 0 ? comparedCount : lastTrayCount.current;
   // 288 is the production height at 375 wide; the desktop panel is narrower, so
   // the same photo there would eat the fold.
   const photoHeight = layoutMode === 'mobile' ? 288 : 220;
@@ -56,18 +87,26 @@ export function TicketDetailHeader({
       </button>
 
       <div className="absolute right-4 top-4 flex items-center gap-2">
-        {comparedCount > 0 && (
+        {showCompare && trayPhase !== 'absent' && (
           <button
             type="button"
             onClick={onViewComparisons}
-            aria-label={`View all ${comparedCount} ${comparedCount === 1 ? 'comparison' : 'comparisons'}`}
+            aria-label={`View all ${trayCount} ${trayCount === 1 ? 'comparison' : 'comparisons'}`}
+            aria-hidden={trayPhase === 'exiting'}
             title="View all comparisons"
-            className={`${CHIP} cursor-pointer bg-white text-ink hover:bg-surface-50`}
+            className={`${CHIP} cursor-pointer bg-white text-ink hover:bg-surface-50 ${
+              trayPhase === 'entering'
+                ? 'compare-tray-chip--entering'
+                : trayPhase === 'exiting'
+                  ? 'compare-tray-chip--exiting'
+                  : ''
+            }`}
           >
             <Columns3 className="h-3.5 w-3.5" />
-            {comparedCount}
+            {trayCount}
           </button>
         )}
+        {showCompare && (
         <button
           type="button"
           onClick={onToggleCompare}
@@ -82,9 +121,36 @@ export function TicketDetailHeader({
                 : 'cursor-pointer bg-white text-ink hover:bg-surface-50'
           }`}
         >
-          {isCompared ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-          {isCompared ? 'Added' : 'Compare'}
+          <span className="relative h-3.5 w-3.5 shrink-0">
+            <Plus
+              className={`compare-chip-glyph absolute inset-0 h-3.5 w-3.5 ${
+                isCompared ? 'scale-50 opacity-0' : 'scale-100 opacity-100'
+              }`}
+            />
+            <Check
+              className={`compare-chip-glyph absolute inset-0 h-3.5 w-3.5 ${
+                isCompared ? 'scale-100 opacity-100' : 'scale-50 opacity-0'
+              }`}
+            />
+          </span>
+          {/* Both labels stay mounted to morph, so the collapsed one is hidden
+              from assistive tech — otherwise the button reads "Added Compare". */}
+          <span className="flex">
+            <span
+              className={`compare-chip-label ${isCompared ? 'compare-chip-label--shown' : ''}`}
+              aria-hidden={!isCompared}
+            >
+              <span>Added</span>
+            </span>
+            <span
+              className={`compare-chip-label ${isCompared ? '' : 'compare-chip-label--shown'}`}
+              aria-hidden={isCompared}
+            >
+              <span>Compare</span>
+            </span>
+          </span>
         </button>
+        )}
       </div>
     </div>
   );

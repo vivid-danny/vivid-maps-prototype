@@ -1,22 +1,42 @@
+import { useCallback, useEffect, useState } from 'react';
 import { SeatMapRoot } from './seatMap/components/SeatMapRoot';
 import { ZoneInventoryRoot } from './zoneInventory/ZoneInventoryRoot';
-import { Agentation } from "agentation";
+import { Agentation } from 'agentation';
+import { PATH_BY_COMPARISON_MODEL, resolveCurrentRoute, type Route } from './routes';
+import type { ComparisonModel } from './seatMap/decisionTree/types';
 
 /**
- * Two prototypes share one entry point. The zone-inventory prototype lives at
- * /zones (or ?prototype=zones) so the existing seat map is untouched.
+ * Prototypes share one entry point and are addressed by path: `/model-a`,
+ * `/model-b` and `/off` select the comparison model, `/zones` is the separate
+ * zone-inventory prototype. See `routes.ts` for why the model lives in the URL
+ * rather than in config.
  */
-function isZonePrototype(): boolean {
-  if (typeof window === 'undefined') return false;
-  const { pathname, search } = window.location;
-  return pathname.replace(/\/+$/, '') === '/zones'
-    || new URLSearchParams(search).get('prototype') === 'zones';
-}
-
 export default function App() {
+  const [route, setRoute] = useState<Route>(resolveCurrentRoute);
+
+  // Keep the back button honest — the panel toggle pushes history entries.
+  useEffect(() => {
+    const handlePopState = () => setRoute(resolveCurrentRoute());
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const handleComparisonModelChange = useCallback((model: ComparisonModel) => {
+    const path = PATH_BY_COMPARISON_MODEL[model];
+    window.history.pushState(null, '', `${path}${window.location.search}`);
+    setRoute(resolveCurrentRoute());
+  }, []);
+
   return (
     <>
-      {isZonePrototype() ? <ZoneInventoryRoot /> : <SeatMapRoot />}
+      {route.prototype === 'zones' ? (
+        <ZoneInventoryRoot />
+      ) : (
+        <SeatMapRoot
+          comparisonModel={route.comparisonModel}
+          onComparisonModelChange={handleComparisonModelChange}
+        />
+      )}
       {import.meta.env.DEV ? <Agentation /> : null}
     </>
   );
