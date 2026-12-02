@@ -1,5 +1,5 @@
 import { parseSeatFeatureId } from '../model/ids';
-import type { HoverState, SelectionState } from '../model/types';
+import type { HoverState, LayoutMode, Listing, SelectionState } from '../model/types';
 import { EMPTY_HOVER, EMPTY_SELECTION } from '../model/types';
 
 export function buildSectionSelection(sectionId: string): SelectionState {
@@ -84,4 +84,32 @@ export function buildListingHover(sectionId: string, listingId: string): HoverSt
 
 export function clearHover(): HoverState {
   return EMPTY_HOVER;
+}
+
+/**
+ * Pole-position hover priority. The listings panel reports whichever card holds
+ * the pole position as the user scrolls; on desktop a real pointer hover outranks
+ * it, so a scroll never steals the highlight from the card under the cursor. On
+ * mobile there is no pointer hover to protect, so the pole always wins.
+ *
+ * Pass `listing: null` for the clear case — that only wipes hover the pole itself
+ * set, leaving a pointer hover alone.
+ */
+export function resolvePoleHover(
+  previous: HoverState,
+  listing: Listing | null,
+  layoutMode: LayoutMode,
+): HoverState {
+  if (!listing) {
+    return previous.source === 'pole' ? { ...EMPTY_HOVER } : previous;
+  }
+
+  if (layoutMode !== 'mobile' && previous.source === 'pointer') return previous;
+
+  return {
+    listingId: listing.listingId,
+    sectionId: listing.sectionId,
+    rowId: listing.rowId ?? null,
+    source: 'pole',
+  };
 }

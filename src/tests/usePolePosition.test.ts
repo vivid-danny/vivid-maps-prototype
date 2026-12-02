@@ -1,49 +1,81 @@
 import { describe, it, expect } from 'vitest';
+import { resolvePoleHover } from '../app/seatMap/behavior/rules';
+import { EMPTY_HOVER } from '../app/seatMap/model/types';
+import type { HoverState, Listing } from '../app/seatMap/model/types';
 
-describe('usePolePosition (unit logic)', () => {
-  it('exports usePolePosition hook', async () => {
+function makeListing(overrides: Partial<Listing> = {}): Listing {
+  return {
+    listingId: 'L1',
+    sectionId: 'S1',
+    sectionLabel: '101',
+    rowId: 'R1',
+    rowNumber: 1,
+    seatIds: [],
+    price: 10000,
+    seatViewUrl: '',
+    perks: [],
+    dealScore: 5,
+    quantityAvailable: 2,
+    feePerTicket: 1000,
+    delivery: { method: 'instant_download', label: 'Instant Download', description: '' },
+    ...overrides,
+  };
+}
+
+const pointerHover: HoverState = {
+  listingId: 'L9', sectionId: 'S9', rowId: null, source: 'pointer',
+};
+const poleHover: HoverState = {
+  listingId: 'L9', sectionId: 'S9', rowId: null, source: 'pole',
+};
+
+describe('usePolePosition', () => {
+  it('exports the hook', async () => {
     const mod = await import('../app/components/usePolePosition');
     expect(mod).toHaveProperty('usePolePosition');
   });
+});
 
-  it('HoverState source type is exported', async () => {
-    const mod = await import('../app/seatMap/model/types');
-    const hover: typeof mod.EMPTY_HOVER = { listingId: null, sectionId: null, rowId: null };
-    expect(hover.listingId).toBeNull();
+describe('resolvePoleHover — setting hover', () => {
+  it('does not override a pointer hover on desktop', () => {
+    expect(resolvePoleHover(pointerHover, makeListing(), 'desktop')).toBe(pointerHover);
+  });
+
+  it('overrides a pointer hover on mobile', () => {
+    const next = resolvePoleHover(pointerHover, makeListing(), 'mobile');
+    expect(next).toMatchObject({ listingId: 'L1', sectionId: 'S1', rowId: 'R1', source: 'pole' });
+  });
+
+  it('overrides a previous pole hover on desktop', () => {
+    const next = resolvePoleHover(poleHover, makeListing(), 'desktop');
+    expect(next).toMatchObject({ listingId: 'L1', source: 'pole' });
+  });
+
+  it('takes over empty hover on desktop', () => {
+    const next = resolvePoleHover(EMPTY_HOVER, makeListing(), 'desktop');
+    expect(next).toMatchObject({ listingId: 'L1', source: 'pole' });
+  });
+
+  it('normalises a missing rowId to null', () => {
+    const next = resolvePoleHover(EMPTY_HOVER, makeListing({ rowId: null }), 'desktop');
+    expect(next.rowId).toBeNull();
   });
 });
 
-describe('handlePolePosition priority logic', () => {
-  it('pole hover does not override pointer hover on desktop', () => {
-    const prev = { listingId: 'L1', sectionId: 'S1', rowId: null, source: 'pointer' as const };
-    const layoutMode = 'desktop';
-    const shouldOverride = !(layoutMode !== 'mobile' && prev.source === 'pointer');
-    expect(shouldOverride).toBe(false);
+describe('resolvePoleHover — clearing hover', () => {
+  it('does not wipe a pointer hover', () => {
+    expect(resolvePoleHover(pointerHover, null, 'desktop')).toBe(pointerHover);
   });
 
-  it('pole hover does override on mobile regardless of source', () => {
-    const prev = { listingId: 'L1', sectionId: 'S1', rowId: null, source: 'pointer' as const };
-    const layoutMode = 'mobile';
-    const shouldOverride = !(layoutMode !== 'mobile' && prev.source === 'pointer');
-    expect(shouldOverride).toBe(true);
+  it('wipes a pole hover', () => {
+    expect(resolvePoleHover(poleHover, null, 'desktop')).toMatchObject(EMPTY_HOVER);
   });
 
-  it('pole hover overrides previous pole hover on desktop', () => {
-    const prev = { listingId: 'L1', sectionId: 'S1', rowId: null, source: 'pole' as const };
-    const layoutMode = 'desktop';
-    const shouldOverride = !(layoutMode !== 'mobile' && prev.source === 'pointer');
-    expect(shouldOverride).toBe(true);
+  it('wipes a pole hover on mobile too', () => {
+    expect(resolvePoleHover(poleHover, null, 'mobile')).toMatchObject(EMPTY_HOVER);
   });
 
-  it('pole clear does not wipe pointer hover', () => {
-    const prev = { listingId: 'L1', sectionId: 'S1', rowId: null, source: 'pointer' as const };
-    const shouldClear = prev.source === 'pole';
-    expect(shouldClear).toBe(false);
-  });
-
-  it('pole clear does wipe pole hover', () => {
-    const prev = { listingId: 'L1', sectionId: 'S1', rowId: null, source: 'pole' as const };
-    const shouldClear = prev.source === 'pole';
-    expect(shouldClear).toBe(true);
+  it('leaves empty hover untouched', () => {
+    expect(resolvePoleHover(EMPTY_HOVER, null, 'desktop')).toBe(EMPTY_HOVER);
   });
 });

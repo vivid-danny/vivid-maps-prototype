@@ -3,7 +3,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { HoverState, LayoutMode, Listing, PinData, SeatMapModel, SelectionState, ViewMode } from '../model/types';
 import { EMPTY_HOVER, EMPTY_SELECTION } from '../model/types';
 import type { SeatMapController } from './useSeatMapController';
-import { clearHover, getToggledSelection } from '../behavior/rules';
+import { clearHover, getToggledSelection, resolvePoleHover } from '../behavior/rules';
 import { ROW_ZOOM_MIN } from '../maplibre/constants';
 import { deriveVisualSeatAssignments } from '../maplibre/deriveVisualSeatAssignments';
 
@@ -208,22 +208,7 @@ export function useSeatMapPrototypeViewState({
   }, [layoutMode]);
 
   const handlePolePosition = useCallback((listing: Listing | null) => {
-    if (listing) {
-      setHoverState((prev) => {
-        if (layoutMode !== 'mobile' && prev.source === 'pointer') return prev;
-        return {
-          listingId: listing.listingId,
-          sectionId: listing.sectionId,
-          rowId: listing.rowId ?? null,
-          source: 'pole',
-        };
-      });
-    } else {
-      setHoverState((prev) => {
-        if (prev.source !== 'pole') return prev;
-        return { ...EMPTY_HOVER };
-      });
-    }
+    setHoverState((prev) => resolvePoleHover(prev, listing, layoutMode));
   }, [layoutMode]);
 
   const clearSelectionState = useCallback(() => {
