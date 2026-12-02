@@ -4,6 +4,8 @@ import { createManifestSeatMapModel } from './createManifestSeatMapModel';
 import { isAisleListing } from '../model/perks';
 import { buildRowFeatureId } from '../model/ids';
 import { ZONES, getZone } from '../model/zones';
+import { computeViewScore } from '../model/viewScore';
+import { sectionInventoryTiers } from '../model/inventory';
 import { getZoneColor } from '../config/themes';
 import type { Perk } from '../model/types';
 
@@ -210,5 +212,52 @@ describe('createManifestSeatMapModel perks', () => {
     expect({ id: first.listingId, price: first.price, dealScore: first.dealScore }).toEqual(
       PINNED_FIRST_LISTING,
     );
+  });
+});
+
+describe('createManifestSeatMapModel derived listing metadata', () => {
+  it('gives every listing a view score on the dealScore scale', () => {
+    const model = createManifestSeatMapModel();
+    for (const listing of model.listings) {
+      expect(listing.viewScore).toBeGreaterThanOrEqual(0);
+      expect(listing.viewScore).toBeLessThanOrEqual(10);
+      expect(listing.viewScore).toBe(
+        computeViewScore({
+          sectionId: listing.sectionId,
+          rowNumber: listing.isSectionUnmapped ? null : listing.rowNumber,
+          numRows: Object.keys(
+            (venueSeatCounts as Record<string, Record<string, number>>)[listing.sectionId]!,
+          ).length,
+          isFrontOfSection: listing.perks.includes('front_of_section'),
+          isObstructed: listing.isObstructed,
+        }),
+      );
+    }
+  });
+
+  it('obstructs a minority of listings, hashed rather than drawn', () => {
+    const model = createManifestSeatMapModel();
+    const obstructed = model.listings.filter((listing) => listing.isObstructed);
+    expect(obstructed.length).toBeGreaterThan(0);
+    expect(obstructed.length).toBeLessThan(model.listings.length * 0.2);
+    // Re-running the generator has to reproduce exactly the same set.
+    const again = new Set(
+      createManifestSeatMapModel()
+        .listings.filter((listing) => listing.isObstructed)
+        .map((listing) => listing.listingId),
+    );
+    expect(again).toEqual(new Set(obstructed.map((listing) => listing.listingId)));
+  });
+
+  it('stamps one section-inventory band across each section', () => {
+    const model = createManifestSeatMapModel();
+    const expected = sectionInventoryTiers(model.listingsBySection);
+    for (const [sectionId, listings] of model.listingsBySection) {
+      for (const listing of listings) {
+        expect(listing.sectionInventory).toBe(expected.get(sectionId));
+      }
+    }
+    const bands = new Set(model.listings.map((listing) => listing.sectionInventory));
+    expect(bands).toEqual(new Set(['low', 'medium', 'high']));
   });
 });

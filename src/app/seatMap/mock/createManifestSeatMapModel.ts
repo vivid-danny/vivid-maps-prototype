@@ -4,6 +4,8 @@ import { hashString } from '../behavior/utils';
 import { buildSeatFeatureId } from '../model/ids';
 import { isAisleListing } from '../model/perks';
 import { getZone } from '../model/zones';
+import { computeViewScore } from '../model/viewScore';
+import { assignSectionInventory } from '../model/inventory';
 import seatViewImg from '../../../assets/seatView.png';
 import type {
   SeatMapModel,
@@ -52,6 +54,8 @@ const VENUE_EVENT_INFO: EventInfo = {
  * ADA seating is located, not scattered, so it belongs to whole sections.
  */
 const SUPER_SELLER_PERCENT = 20;
+/** Obstruction is a property of the seat, so it scatters like a seller trait. */
+const OBSTRUCTED_PERCENT = 8;
 const VIP_PERCENT = 8;
 const ADA_SECTION_IDS = new Set([
   '14', '26', '47',       // lower box
@@ -492,6 +496,15 @@ function createListingFromGroup(
   if (percentileFor(listingId, 'vip') < VIP_PERCENT) perks.push('vip');
   if (ADA_SECTION_IDS.has(sectionId)) perks.push('ada_accessible');
 
+  const isObstructed = percentileFor(listingId, 'obstructed') < OBSTRUCTED_PERCENT;
+  const viewScore = computeViewScore({
+    sectionId,
+    rowNumber: group.rowNumber,
+    numRows,
+    isFrontOfSection: perks.includes('front_of_section'),
+    isObstructed,
+  });
+
   const listing: Listing = {
     listingId,
     sectionId,
@@ -503,6 +516,10 @@ function createListingFromGroup(
     seatViewUrl: seatViewImg,
     perks,
     dealScore,
+    viewScore,
+    isObstructed,
+    // Stamped once every section's listings are known — see `assignSectionInventory`.
+    sectionInventory: 'medium',
     quantityAvailable: group.quantityAvailable,
     feePerTicket,
     delivery,
@@ -709,6 +726,8 @@ export function createManifestSeatMapModel(): SeatMapModel {
       listingsBySection.set(listing.sectionId, [listing]);
     }
   }
+
+  assignSectionInventory(listingsBySection);
 
   const mapConfig: MapConfig = {
     id: 'camden-yards',
