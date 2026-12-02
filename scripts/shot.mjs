@@ -105,6 +105,14 @@ if (process.env.SCROLL) {
   await new Promise((r) => setTimeout(r, 600));
 }
 
+if (process.env.PROBE) {
+  const res = await send('Runtime.evaluate', {
+    expression: process.env.PROBE,
+    returnByValue: true,
+  }, sessionId);
+  console.log(`probe: ${JSON.stringify(res.result?.result?.value)}`);
+}
+
 const shot = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
 const { writeFile } = await import('node:fs/promises');
 await writeFile(out, Buffer.from(shot.result.data, 'base64'));

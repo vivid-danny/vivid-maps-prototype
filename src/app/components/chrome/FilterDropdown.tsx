@@ -111,6 +111,22 @@ export function PopoverContent({
     };
   }, [open, triggerRef]);
 
+  /**
+   * The panel lives on `document.body`, so Tab from the trigger would walk into
+   * the rest of the page rather than into the panel. Move focus in on open and
+   * put it back on the trigger on close, or the panel's checkboxes are reachable
+   * only by tabbing the whole document.
+   */
+  useEffect(() => {
+    if (!open || !position) return;
+    const trigger = triggerRef.current as HTMLElement | null;
+    const first = panelRef.current?.querySelector<HTMLElement>(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    );
+    first?.focus();
+    return () => trigger?.focus();
+  }, [open, position, triggerRef]);
+
   useEffect(() => {
     if (!open) return;
 
@@ -151,6 +167,26 @@ export function PopoverContent({
 }
 
 /**
+ * A selected option's own name is the better label — "Club Reserved" says more
+ * than "Zones (1)". Only the mobile row can hold it: there chips are `shrink-0`
+ * on a scrolling row, while desktop sizes them to share the row's width —
+ * `flex-1` equally, or `grow` once the compare chip or "Find my seats" has taken
+ * its space. Both truncate "Club Reserved", and "Club Reser…" says less than the
+ * count beside the filter's own name. So desktop counts.
+ *
+ * The sizing class is the signal; nothing here measures text.
+ */
+export function resolveChipLabel(
+  label: string,
+  selectedLabels: string[],
+  sizing: string | undefined,
+): string {
+  if (selectedLabels.length === 0) return label;
+  if (selectedLabels.length === 1 && sizing === 'shrink-0') return selectedLabels[0];
+  return `${label} (${selectedLabels.length})`;
+}
+
+/**
  * The chip the filter row actually uses. Owns its open state and the label
  * rule: nothing selected reads as the filter's name, one selection reads as
  * that option, more reads as a count. The caller passes the labels of what's
@@ -169,12 +205,7 @@ export function FilterDropdown({
 }) {
   const [open, setOpen] = useState(false);
   const isActive = selectedLabels.length > 0;
-
-  const chipLabel = selectedLabels.length === 0
-    ? label
-    : selectedLabels.length === 1
-      ? selectedLabels[0]
-      : `${label} (${selectedLabels.length})`;
+  const chipLabel = resolveChipLabel(label, selectedLabels, sizing);
 
   const handleOpenChange = useCallback((next: boolean) => setOpen(next), []);
 

@@ -1,7 +1,7 @@
 import { Columns3, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Icon, SelectChevron } from './Icon';
-import { FilterDropdown } from './FilterDropdown';
+import { FilterDropdown, resolveChipLabel } from './FilterDropdown';
 import { PerkFilterList, ZoneFilterList } from './FilterLists';
 import { PERK_LABELS } from '../../seatMap/behavior/utils';
 import type { Perk } from '../../seatMap/model/types';
@@ -108,11 +108,6 @@ export function FilterChips({
   const selectedZoneLabels = availableZones
     .filter((zone) => zoneFilter.has(zone.id))
     .map((zone) => zone.label);
-  const zoneChipLabel = selectedZoneLabels.length === 0
-    ? 'Zones'
-    : selectedZoneLabels.length === 1
-      ? selectedZoneLabels[0]
-      : `Zones (${selectedZoneLabels.length})`;
   const showCompare = comparisonModel === 'a' && comparedCount > 0 && !!onOpenComparison;
   const showDecisionTrigger = comparisonModel === 'b' && !!onToggleDecisionPanel;
   // Desktop normally splits the row into equal chips (`flex-1`, zero basis). Once the
@@ -122,6 +117,7 @@ export function FilterChips({
   // Model B's trigger claims the same kind of room the compare chip does, so it
   // forces the same switch — otherwise "$28 - $1,350" and "2 Tickets" truncate.
   const sizing = isMobile ? 'shrink-0' : showCompare || showDecisionTrigger ? 'grow' : 'flex-1';
+  const zoneChipLabel = resolveChipLabel('Zones', selectedZoneLabels, sizing);
 
   // Neutral chip, same weight as the filters it sits beside — it reports state, it
   // isn't a call to action, and a pink fill here reads as a pressed toggle.
