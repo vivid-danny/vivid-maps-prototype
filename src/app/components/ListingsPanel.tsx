@@ -5,6 +5,14 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import type { Listing, SelectionState, HoverState, SortBy } from '../seatMap/model/types';
 import { ListingCard } from './ListingCard';
 import { usePolePosition } from './usePolePosition';
+import { SortSelect, type SelectOption } from './chrome/Select';
+
+/** The two orders a buyer can ask for. "Best Match" is not here — it is imposed
+ *  upstream by a model-B question, not chosen, and locks the control. */
+const SORT_OPTIONS: ReadonlyArray<SelectOption<SortBy>> = [
+  { value: 'price', label: 'Lowest Price' },
+  { value: 'dealScore', label: 'Deal Score' },
+];
 
 interface ListingsPanelProps {
   className?: string;
@@ -163,37 +171,23 @@ export function ListingsPanel({
             </span>
           )}
         </h2>
-        {/* Sort: styled label + Figma sort icon, with the native <select> laid transparently over it */}
-        <div className="relative flex shrink-0 items-center gap-1 rounded text-small text-ink has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-[#D63384]">
-          <span className="whitespace-nowrap">
-            {rankIndex ? 'Best Match' : sortBy === 'price' ? 'Lowest Price' : 'Deal Score'}
-          </span>
-          <span aria-hidden className="relative h-6 w-2 shrink-0">
-            <img
-              src="/icons/sort.svg"
-              alt=""
-              draggable={false}
-              className="absolute left-[-1px] top-1/2 h-[10px] w-[6px] -translate-y-1/2"
-            />
-          </span>
-          <select
-            aria-label="Sort listings"
-            value={sortBy}
-            disabled={!!rankIndex}
-            onChange={(e) => onSortByChange(e.target.value as SortBy)}
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
-          >
-            <option value="price">Lowest Price</option>
-            <option value="dealScore">Deal Score</option>
-          </select>
-        </div>
+        {/* While a model-B question is active the order comes from an upstream
+            rankIndex, so the control reads "Best Match" and is locked. */}
+        <SortSelect
+          value={sortBy}
+          options={SORT_OPTIONS}
+          onChange={onSortByChange}
+          disabled={!!rankIndex}
+          lockedLabel="Best Match"
+          ariaLabel="Sort listings"
+        />
       </div>
       )}
 
       {/* Scrollable virtualized list */}
       <div
         ref={scrollContainerCallbackRef}
-        className="flex-1 overflow-y-auto no-scrollbar"
+        className="scroll-gutter flex-1 overflow-y-auto"
       >
         {loadingLabel ? (
           <div className="flex h-full flex-col items-center justify-center gap-4 py-20">

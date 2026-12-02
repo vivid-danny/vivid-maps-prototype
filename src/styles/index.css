@@ -234,6 +234,72 @@ html, body, #root {
   margin: 0;
 }
 
+/*
+ * Scrollbars. The track is transparent so whatever surface is underneath — the
+ * popover panel's white, a sheet, the listings column — reads through instead of
+ * the browser's default gray gutter, which is the one piece of chrome in the app
+ * we never chose.
+ *
+ * Thumb is gray/200 (`--color-line`), the same hairline used for borders, and
+ * darkens to gray/400 on hover. `transparent` is correct here rather than the
+ * `rgba(4,9,44,0)` convention — that one is for MapLibre paint expressions,
+ * where a fallback color still has to name the project's black.
+ *
+ * All of this sits in `@layer base` on purpose. `.no-scrollbar` lives in
+ * `@layer utilities`, and unlayered rules beat *every* layer — so writing these
+ * outside a layer silently un-hid every hidden scrollbar in the app, the
+ * horizontal filter rows included. Base is the lowest layer, so the utility
+ * still wins.
+ */
+@layer base {
+  * {
+    scrollbar-width: thin;                        /* Firefox */
+    scrollbar-color: var(--color-line) transparent; /* thumb, track */
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--color-line);
+    border-radius: 4px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-ink-muted);
+  }
+}
+
+/*
+ * Reserve the gutter on the vertical surfaces that scroll, so content does not
+ * shift sideways by the scrollbar's width the moment a list grows past its box
+ * — the listings panels, the filter dropdowns and the sheets all change length
+ * as the buyer filters, and a reflow each time reads as the layout being unsure
+ * of itself.
+ *
+ * Deliberately not on `*`: a gutter on every element would reserve space inside
+ * boxes that will never scroll. Deliberately not on the horizontal chip rows
+ * either — those keep `.no-scrollbar` and their own edge arrows.
+ *
+ * On touch viewports this is inert by design: mobile uses overlay scrollbars,
+ * which take no space, so there is no gutter to reserve and nothing to see.
+ */
+@layer components {
+  .scroll-gutter,
+  [data-presentation='popover'],
+  [data-presentation='sheet'],
+  [data-presentation='dialog'] {
+    scrollbar-gutter: stable;
+  }
+}
+
 @layer utilities {
   /* Hide scrollbar for Chrome, Safari and Opera */
   .no-scrollbar::-webkit-scrollbar {

@@ -14,13 +14,20 @@ npm run typecheck
 
 There is no dedicated lint script in `package.json`. Visual verification is still important for map changes.
 
+Run `npm install` after every merge or branch switch. This worktree's `node_modules` goes
+stale silently, and the failure is misleading: a missing dep surfaces as
+`[vite] Rollup failed to resolve import "motion/react"` from a source file, which reads
+like a bad import rather than an uninstalled package.
+
 ## Current Stack
 
-- React 18
+- React 19 (`react`/`react-dom` pinned exactly; `@types/react` is on 19.x)
 - TypeScript with `tsconfig.json`
 - Vite 6
 - Tailwind CSS 4
 - MapLibre GL JS 5
+- `motion` (Framer Motion's successor) — `ListingsPanel`, `FilterChips`, `DecisionPanel`, `DecisionChips`
+- `@tanstack/react-virtual` — listings virtualization
 - Vitest
 
 ## Architecture Notes
@@ -85,7 +92,7 @@ There is no dedicated lint script in `package.json`. Visual verification is stil
   it is kept and tested so the writing survives the badge treatment. Do not document it as
   something the card shows, and do not delete it as dead code — see
   [DECISION_REASONS.md](./DECISION_REASONS.md), which also has the steps to bring it back.
-- The main map implementation lives in [src/app/components/MapLibreVenue.tsx](/Users/daniel.lopez/vividseats/vivid-maps-prototype/src/app/components/MapLibreVenue.tsx).
+- The main map implementation lives in [src/app/components/MapLibreVenue.tsx](./src/app/components/MapLibreVenue.tsx).
 - Map rendering is MapLibre layer-driven, not SVG DOM-driven.
 - Pins are MapLibre `Marker` overlays with React content.
 - Section unavailable state still uses `feature-state`.
@@ -155,6 +162,14 @@ Important MapLibre files:
 - The fourth question reads "What's going to sell out?" — not "What is about to go".
 - There is no deal-score follow-up at 10.0 and no view-score follow-up at 10.0: three listings
   in the venue reach a 10.0 deal score, and the quantity filter empties that set.
+- Do not trust a single full-page headless screenshot diff of the map. The map container
+  sits at a fractional offset (`top: 121.125px`), and Chrome's compositor rounds the WebGL
+  layer's position inconsistently between runs — two captures of the *same* build can differ
+  by ~5% of pixels, a uniform 1px vertical shift. Before calling any map diff a regression:
+  run the same build twice in independent browser sessions to establish the noise floor, and
+  prefer a clipped per-element capture (`Page.captureScreenshot` with `clip`) which is stable.
+  Cross-check state numerically — `getBoundingClientRect`, `__map.getCenter()/getZoom()`,
+  marker `style.transform` — rather than reasoning from pixels alone.
 - Do not document row muting as `parentMuted` feature-state driven.
 - The hover-intent hook defaults to `0ms` — effectively immediate — for map and listings-panel
   hover, not a 100ms or 200ms delay. It still accepts a per-caller `delayMs` override, but no
@@ -172,7 +187,7 @@ When adding a venue manifest, keep only the fields required by the prototype and
 
 Then add the new venue entry in:
 
-- [src/app/seatMap/mock/mapRegistry.ts](/Users/daniel.lopez/vividseats/vivid-maps-prototype/src/app/seatMap/mock/mapRegistry.ts)
+- [src/app/seatMap/mock/mapRegistry.ts](./src/app/seatMap/mock/mapRegistry.ts)
 
 ## Documentation
 
@@ -182,6 +197,8 @@ Then add the new venue entry in:
 - [DETAIL_AVAILABILITY.md](./DETAIL_AVAILABILITY.md): row/seat availability workflow
 - [ZONE_INVENTORY.md](./ZONE_INVENTORY.md): zone-only listing tiers (the `/zones` prototype)
 - [DECISION_REASONS.md](./DECISION_REASONS.md): model B's unrendered reason copy, and how to re-wire it
+- [MIXED_INVENTORY.md](./MIXED_INVENTORY.md): rules for listings with incomplete seat mapping (renderer-agnostic)
+- [VENUE_MAP_QA_TEST_CASES.md](./VENUE_MAP_QA_TEST_CASES.md): consolidated QA test plan by interaction area
 - [PRODUCT.md](./PRODUCT.md): brand personality, users, emotional goals, anti-references
 - [DESIGN.md](./DESIGN.md): colors, typography, spacing, component patterns
 

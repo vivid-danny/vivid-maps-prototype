@@ -1,6 +1,13 @@
 import { useMemo } from 'react';
 import type { HeaderText, ListingGroup, PanelModel, SortBy, ZoneListing } from '../types';
 import { ZoneListingCard } from './ZoneListingCard';
+import { SortSelect, type SelectOption } from '../../components/chrome/Select';
+
+/** Same two orders as the base prototype's listings panel. */
+const SORT_OPTIONS: ReadonlyArray<SelectOption<SortBy>> = [
+  { value: 'price', label: 'Lowest Price' },
+  { value: 'dealScore', label: 'Deal Score' },
+];
 
 /**
  * Production flags the cheapest listing in each section. Zone-only listings have
@@ -49,43 +56,6 @@ interface ZoneListingsPanelProps {
   onSortByChange: (sortBy: SortBy) => void;
   /** Mobile moves sort to the filter bar and lets the count scroll away. */
   isMobile?: boolean;
-}
-
-/**
- * Base-prototype sort control: styled label plus the Figma sort glyph, with the
- * native <select> laid transparently over the top.
- */
-function SortControl({
-  sortBy,
-  onSortByChange,
-}: {
-  sortBy: SortBy;
-  onSortByChange: (sortBy: SortBy) => void;
-}) {
-  return (
-    <div className="relative flex shrink-0 items-center gap-1 rounded text-small text-ink has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-[#D63384]">
-      <span className="whitespace-nowrap">
-        {sortBy === 'price' ? 'Lowest Price' : 'Deal Score'}
-      </span>
-      <span aria-hidden className="relative h-6 w-2 shrink-0">
-        <img
-          src="/icons/sort.svg"
-          alt=""
-          draggable={false}
-          className="absolute left-[-1px] top-1/2 h-[10px] w-[6px] -translate-y-1/2"
-        />
-      </span>
-      <select
-        aria-label="Sort listings"
-        value={sortBy}
-        onChange={(event) => onSortByChange(event.target.value as SortBy)}
-        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-      >
-        <option value="price">Lowest Price</option>
-        <option value="dealScore">Deal Score</option>
-      </select>
-    </div>
-  );
 }
 
 /**
@@ -161,11 +131,16 @@ export function ZoneListingsPanel({
       {!isMobile && (
         <div className="mb-4 flex h-6 shrink-0 items-center gap-2 bg-white">
           <Header text={model.resultsHeader} className="flex-1" />
-          <SortControl sortBy={sortBy} onSortByChange={onSortByChange} />
+          <SortSelect
+            value={sortBy}
+            options={SORT_OPTIONS}
+            onChange={onSortByChange}
+            ariaLabel="Sort listings"
+          />
         </div>
       )}
 
-      <div className="no-scrollbar flex flex-1 flex-col gap-5 overflow-y-auto pb-3">
+      <div className="scroll-gutter flex flex-1 flex-col gap-5 overflow-y-auto pb-3">
         {/* Mobile has no room to hold it: the count scrolls away with the list,
             and sort lives on the filter bar instead. */}
         {isMobile && <Header text={model.resultsHeader} className="shrink-0" />}

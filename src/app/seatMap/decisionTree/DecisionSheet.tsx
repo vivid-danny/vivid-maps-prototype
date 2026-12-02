@@ -96,7 +96,7 @@ export function DecisionSheet({
           </button>
         </div>
 
-        <div className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4">
+        <div className="scroll-gutter flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4">
           <DecisionChips
             selection={selection}
             onLevel0Select={onLevel0Select}
