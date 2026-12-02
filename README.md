@@ -16,6 +16,7 @@ Open [http://localhost:5173](http://localhost:5173).
 ```bash
 npm run build
 npm run test
+npm run typecheck
 ```
 
 ## Current Architecture
@@ -30,11 +31,12 @@ Rows and seats use property-driven availability in the loaded detail source data
 
 ## Tech Stack
 
-- React 18
+- React 19
 - TypeScript
 - Vite 6
 - Tailwind CSS 4
 - MapLibre GL JS 5
+- `motion`, `@tanstack/react-virtual`
 - Vitest
 
 ## Key Paths
