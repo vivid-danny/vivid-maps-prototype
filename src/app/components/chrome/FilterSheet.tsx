@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { Perk, SortBy } from '../../seatMap/model/types';
-import { PERK_LABELS } from '../../seatMap/behavior/utils';
+import { PerkFilterList } from './FilterLists';
 
 type SheetPhase = 'closed' | 'entering' | 'open' | 'exiting';
 
@@ -12,6 +12,10 @@ interface FilterSheetProps {
   quantityFilter: number;
   onQuantityFilterChange: (qty: number) => void;
   onClose: () => void;
+  /** Which perks the venue actually has listings for. */
+  availablePerks: Perk[];
+  perkFilter: Set<Perk>;
+  onTogglePerk: (perk: Perk) => void;
 }
 
 const DEFAULT_SORT: SortBy = 'price';
@@ -20,19 +24,6 @@ const DEFAULT_QUANTITY = 2;
 const SORT_OPTIONS: Array<{ value: SortBy; label: string }> = [
   { value: 'price', label: 'Lowest Price' },
   { value: 'dealScore', label: 'Deal Score' },
-];
-
-/**
- * Production lists perks as checkbox rows — label plus a one-line description.
- * Decorative here: nothing in the prototype filters on them yet.
- */
-const PERK_FILTERS: Array<{ perk: Perk; description: string }> = [
-  { perk: 'front_of_section', description: 'Front row of the section with unobstructed views.' },
-  { perk: 'aisle', description: 'Easy in-and-out on the end of a row.' },
-  { perk: 'ada_accessible', description: 'ADA accessible seating with companion seats available.' },
-  { perk: 'food_and_drink', description: 'Includes complimentary food and beverages.' },
-  { perk: 'super_seller', description: 'Sold by a trusted, high-volume seller.' },
-  { perk: 'vip', description: 'VIP experience with premium amenities and exclusive access.' },
 ];
 
 /**
@@ -55,46 +46,6 @@ function SectionTitle({ children, hint }: { children: React.ReactNode; hint?: st
 }
 
 /**
- * Production's filter checkbox row: 20px box with a 4px radius, gray/200 when
- * empty and ui/primary/main when checked, then a bold label over a Small/Regular
- * description aligned to the label (28px in).
- */
-function CheckboxRow({
-  label,
-  description,
-  checked = false,
-  onChange,
-}: {
-  label: string;
-  description: string;
-  checked?: boolean;
-  onChange?: (checked: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      onClick={() => onChange?.(!checked)}
-      className={`flex w-full gap-2 text-left ${onChange ? 'cursor-pointer' : 'cursor-default'}`}
-    >
-      <span
-        aria-hidden
-        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] border ${
-          checked ? 'border-[#CE3197] bg-[#CE3197]' : 'border-line bg-white'
-        }`}
-      >
-        {checked && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
-      </span>
-      <span className="flex min-w-0 flex-col">
-        <span className="text-body font-bold leading-6 text-ink">{label}</span>
-        <span className="text-small font-normal text-ink-muted">{description}</span>
-      </span>
-    </button>
-  );
-}
-
-/**
  * Mobile "All Filters" sheet. Sort lives here rather than in the listings header
  * — mobile has no room for a header row above a 190px map.
  *
@@ -113,6 +64,9 @@ export function FilterSheet({
   quantityFilter,
   onQuantityFilterChange,
   onClose,
+  availablePerks,
+  perkFilter,
+  onTogglePerk,
 }: FilterSheetProps) {
   const [phase, setPhase] = useState<SheetPhase>('closed');
 
@@ -246,11 +200,7 @@ export function FilterSheet({
 
           <section className="flex flex-col gap-3">
             <SectionTitle>Premium Perks</SectionTitle>
-            <div className="flex flex-col gap-3">
-              {PERK_FILTERS.map(({ perk, description }) => (
-                <CheckboxRow key={perk} label={PERK_LABELS[perk]} description={description} />
-              ))}
-            </div>
+            <PerkFilterList perks={availablePerks} selected={perkFilter} onToggle={onTogglePerk} />
           </section>
         </div>
 

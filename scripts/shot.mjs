@@ -66,6 +66,25 @@ if (!seen.includes(waitText)) {
 // One more beat so MapLibre finishes its first paint.
 await new Promise((r) => setTimeout(r, 2500));
 
+// Optional: CLICK="<selector>|<selector>" clicks each in order before shooting.
+for (const selector of (process.env.CLICK ?? '').split('|').filter(Boolean)) {
+  const res = await send('Runtime.evaluate', {
+    expression: `(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) return 'MISSING';
+      el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      el.click();
+      return 'OK';
+    })()`,
+    returnByValue: true,
+  }, sessionId);
+  if (res.result?.result?.value !== 'OK') {
+    console.error(`click target not found: ${selector}`);
+    process.exit(1);
+  }
+  await new Promise((r) => setTimeout(r, 900));
+}
+
 const shot = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
 const { writeFile } = await import('node:fs/promises');
 await writeFile(out, Buffer.from(shot.result.data, 'base64'));

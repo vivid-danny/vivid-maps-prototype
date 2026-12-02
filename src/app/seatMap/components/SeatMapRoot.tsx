@@ -649,6 +649,9 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
           quantityFilter={viewState.quantityFilter}
           onQuantityFilterChange={viewState.setQuantityFilter}
           onClose={() => setIsFilterSheetOpen(false)}
+          availablePerks={viewState.availablePerks}
+          perkFilter={viewState.perkFilter}
+          onTogglePerk={viewState.togglePerk}
         />
       )}
 
