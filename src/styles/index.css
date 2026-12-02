@@ -163,6 +163,72 @@
   animation: compareBackdropOut 180ms ease-in forwards;
 }
 
+/* The tray chip on the ticket detail emerges from under the "+ Compare" chip it
+   was created by: it starts the chip's own width plus the 8px gap to the right —
+   exactly over Compare — and slides left into place. Barely any fade, on the
+   page-level ease-out curve, so it reads as one object leaving another rather
+   than a second chip appearing. */
+@keyframes compareTrayChipIn {
+  from { opacity: 0.95; transform: translateX(calc(100% + 0.5rem)); }
+  to   { opacity: 1;    transform: translateX(0); }
+}
+
+/* Leaving is not the entry run in reverse. It travels about half as far and
+   fades right out, so the chip is gone before it would reach Compare — the
+   Compare chip is morphing wider underneath it at the same time, and two
+   objects arriving at the same spot read as a collision. */
+@keyframes compareTrayChipOut {
+  from { opacity: 1; transform: translateX(0); }
+  to   { opacity: 0; transform: translateX(calc(50% + 0.25rem)); }
+}
+
+.compare-tray-chip--entering {
+  animation: compareTrayChipIn 300ms var(--detail-slide-easing-in) forwards;
+}
+.compare-tray-chip--exiting {
+  animation: compareTrayChipOut 300ms var(--detail-slide-easing-out) forwards;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compare-tray-chip--entering,
+  .compare-tray-chip--exiting {
+    animation: none;
+  }
+}
+
+/* The Compare chip changes label between "Compare" and "Added", and the chip row
+   is right-anchored, so a raw swap snaps its left edge — and everything left of
+   it — sideways. Both labels are always in the DOM; the inactive one is a
+   collapsed grid track, so the chip's width eases between the two on the same
+   curve and duration as the tray chip beside it. */
+.compare-chip-label {
+  display: grid;
+  grid-template-columns: 0fr;
+  transition: grid-template-columns 300ms var(--detail-slide-easing-in);
+}
+.compare-chip-label > span {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.compare-chip-label--shown {
+  grid-template-columns: 1fr;
+}
+
+/* Plus and Check occupy the same 14px box and cross-fade through a slight
+   scale, so the glyph reads as one mark changing rather than two swapping. */
+.compare-chip-glyph {
+  transition: opacity 300ms var(--detail-slide-easing-in),
+    transform 300ms var(--detail-slide-easing-in);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compare-chip-label,
+  .compare-chip-glyph {
+    transition: none;
+  }
+}
+
 html, body, #root {
   height: 100%;
   margin: 0;
