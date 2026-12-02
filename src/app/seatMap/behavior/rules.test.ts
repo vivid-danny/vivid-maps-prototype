@@ -81,10 +81,12 @@ describe('matchesListingFilters', () => {
     quantity: 1,
     perks: new Set<Perk>(),
     zones: new Set<string>(),
+    maxPrice: null,
+    minDealScore: 0,
   };
 
   const listing = (over: Partial<Listing>) =>
-    ({ sectionId: '1', perks: [], quantityAvailable: 4, ...over }) as Listing;
+    ({ sectionId: '1', perks: [], quantityAvailable: 4, price: 4200, dealScore: 7.5, ...over }) as Listing;
 
   it('treats empty sets as no constraint', () => {
     expect(matchesListingFilters(listing({}), unconstrained)).toBe(true);
@@ -116,5 +118,24 @@ describe('matchesListingFilters', () => {
 
   it('composes with quantity', () => {
     expect(matchesListingFilters(listing({ quantityAvailable: 2 }), { ...unconstrained, quantity: 4 })).toBe(false);
+  });
+
+  /** "Under $100" means under — a $100.00 ticket is not under $100. */
+  it('keeps only listings strictly under the price band', () => {
+    const filters = { ...unconstrained, maxPrice: 10_000 };
+
+    expect(matchesListingFilters(listing({ price: 9_999 }), filters)).toBe(true);
+    expect(matchesListingFilters(listing({ price: 10_000 }), filters)).toBe(false);
+  });
+
+  it('keeps listings at or above the deal score floor', () => {
+    const filters = { ...unconstrained, minDealScore: 7 };
+
+    expect(matchesListingFilters(listing({ dealScore: 7 }), filters)).toBe(true);
+    expect(matchesListingFilters(listing({ dealScore: 6.9 }), filters)).toBe(false);
+  });
+
+  it('treats a null band and a zero floor as no constraint', () => {
+    expect(matchesListingFilters(listing({ price: 120_000, dealScore: 0 }), unconstrained)).toBe(true);
   });
 });

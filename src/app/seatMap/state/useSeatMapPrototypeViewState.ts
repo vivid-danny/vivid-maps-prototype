@@ -45,6 +45,8 @@ export function useSeatMapPrototypeViewState({
   const [quantityFilter, setQuantityFilter] = useState<number>(DEFAULT_QUANTITY);
   const [perkFilter, setPerkFilter] = useState<Set<Perk>>(() => new Set());
   const [zoneFilter, setZoneFilter] = useState<Set<string>>(() => new Set());
+  const [maxPrice, setMaxPrice] = useState<number | null>(null);
+  const [minDealScore, setMinDealScore] = useState(0);
 
   /**
    * What the menus offer, derived from the venue rather than declared. These
@@ -68,9 +70,14 @@ export function useSeatMapPrototypeViewState({
    */
   const matchesFilters = useCallback(
     (listing: Listing) =>
-      matchesListingFilters(listing, { quantity: quantityFilter, perks: perkFilter, zones: zoneFilter })
-      && decisionPredicates.every((predicate) => predicate(listing)),
-    [quantityFilter, perkFilter, zoneFilter, decisionPredicates],
+      matchesListingFilters(listing, {
+        quantity: quantityFilter,
+        perks: perkFilter,
+        zones: zoneFilter,
+        maxPrice,
+        minDealScore,
+      }) && decisionPredicates.every((predicate) => predicate(listing)),
+    [quantityFilter, perkFilter, zoneFilter, maxPrice, minDealScore, decisionPredicates],
   );
 
   // Replaced, never mutated — the memo chain downstream keys off set identity.
@@ -94,10 +101,21 @@ export function useSeatMapPrototypeViewState({
     setPerkFilter(new Set());
     setZoneFilter(new Set());
     setQuantityFilter(DEFAULT_QUANTITY);
+    setMaxPrice(null);
+    setMinDealScore(0);
   }, []);
 
+  /**
+   * How many of each dropdown's own options are on. The chips report their own
+   * count and nothing else, so a buyer reads every chip in the row the same way.
+   * Quantity counts as applied only away from its default — it always holds a
+   * value, so "2 Tickets" is the absence of a choice, not a choice.
+   */
+  const priceFilterCount = (maxPrice !== null ? 1 : 0) + (minDealScore > 0 ? 1 : 0);
+  const quantityFilterCount = quantityFilter === DEFAULT_QUANTITY ? 0 : 1;
+
   const hasActiveFilters =
-    perkFilter.size > 0 || zoneFilter.size > 0 || quantityFilter !== DEFAULT_QUANTITY;
+    perkFilter.size > 0 || zoneFilter.size > 0 || priceFilterCount > 0 || quantityFilterCount > 0;
 
   const listings = useMemo(
     () => model.listings.filter(matchesFilters),
@@ -283,6 +301,12 @@ export function useSeatMapPrototypeViewState({
     setQuantityFilter,
     perkFilter,
     zoneFilter,
+    maxPrice,
+    setMaxPrice,
+    minDealScore,
+    setMinDealScore,
+    priceFilterCount,
+    quantityFilterCount,
     togglePerk,
     toggleZone,
     clearFilters,

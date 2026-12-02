@@ -119,6 +119,10 @@ export interface ListingFilters {
   quantity: number;
   perks: Set<Perk>;
   zones: Set<string>;
+  /** Price ceiling in cents, exclusive — `null` is no ceiling. */
+  maxPrice: number | null;
+  /** Deal score floor, inclusive — `0` is no floor. */
+  minDealScore: number;
 }
 
 /**
@@ -130,6 +134,11 @@ export interface ListingFilters {
  */
 export function matchesListingFilters(listing: Listing, filters: ListingFilters): boolean {
   if (listing.quantityAvailable < filters.quantity) return false;
+
+  // The band reads "Under $100", so $100.00 is out. The floor reads "7.0+", so
+  // 7.0 is in.
+  if (filters.maxPrice !== null && listing.price >= filters.maxPrice) return false;
+  if (listing.dealScore < filters.minDealScore) return false;
 
   for (const perk of filters.perks) {
     if (!listing.perks.includes(perk)) return false;
