@@ -38,6 +38,27 @@ There is no dedicated lint script in `package.json`. Visual verification is stil
   surviving listing paint as unavailable, exactly as the quantity filter makes them.
 - While a model-B question is active, `ListingsPanel` takes its order from an upstream
   `rankIndex` and the sort control reads "Best Match" and is locked.
+- Perks and Zones are real multi-select filters in the shared filter row, available under
+  **every** comparison model — A, B and off. They are applied in
+  `useSeatMapPrototypeViewState` through `matchesListingFilters` (`behavior/rules.ts`)
+  alongside quantity, so one definition of "available to this buyer" drives the list, the
+  pins, the seat assignments and the section paint. **Perks are AND** — two checked means a
+  listing with both — and **zones are OR**, because a section belongs to exactly one zone.
+  An empty set constrains nothing. Options come from the *unfiltered* `model.listings`, so
+  a menu never shrinks as the buyer narrows.
+- Zone id, buyer-facing label and color all come from `model/zones.ts`. `SectionConfig.zone`
+  holds a zone id and `getZoneColor` reads the same table, which is why `paintExpressions.ts`
+  and `SeatMapRoot`'s `zoneColorBySectionId` needed no change. The three zones are
+  `lower-box` (sections 1–98), `club-reserved` (200–299) and `upper-out-infield` (300–400);
+  996, 998 and 1000 are structural polygons and resolve to no zone.
+- Because a Best Match answer is itself a set of filters, changing a perk or zone **dismisses
+  and resets the active model-B question** (via `useDecisionTree`'s `reset`) and releases the
+  sort lock, while keeping the perk and zone selection. The wrapping happens on the callbacks
+  in `SeatMapRoot`, not in an effect watching filter state — that is what makes "changing a
+  filter resets, opening a menu doesn't" true.
+- New perks are derived from `hashString(listingId)`, not from the seeded `rng`.
+  `createListingFromGroup` runs in a loop on a shared generator, so an extra draw anywhere
+  in it shifts the next listing's price; a pinned price/dealScore test guards this.
 - A recommended listing is marked by a small badge over the card's seat view — "Best Match"
   for rank 0, "Good Match" below it — and nothing else. The per-listing reason copy
   (`DecisionQuestion.reason` and `recommendationReason`) is **deliberately unrendered**:
@@ -87,6 +108,14 @@ Important MapLibre files:
 ## Accuracy Notes
 
 - Do not document row/seat unavailable state as `feature-state` driven.
+- Perks and Zones are no longer static chips, and perks are no longer decorative — all six
+  `Perk` values now land on listings. Only Price remains a `StaticChip`.
+- There is no `tier-N-primary` zone slug and no `ZONE_TIER_COLORS`. Both were vestigial:
+  `getZoneColor` stripped the `-primary|-secondary|-tertiary` suffix before looking anything
+  up, so three sub-tiers always painted one color.
+- The model-B `premium-perks` question counts **location** perks only — `front_of_section`,
+  `aisle`, `vip`, `food_and_drink`. `super_seller` and `ada_accessible` are filterable but do
+  not participate in that question's filter or ranking.
 - Do not document row muting as `parentMuted` feature-state driven.
 - The hover-intent hook defaults to `0ms` — effectively immediate — for map and listings-panel
   hover, not a 100ms or 200ms delay. It still accepts a per-caller `delayMs` override, but no
