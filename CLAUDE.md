@@ -108,9 +108,15 @@ src/app/seatMap/mock/
 
 Model B (`src/app/seatMap/decisionTree/`):
 
-- `tree.ts` — the questions and their follow-ups. **Placeholder content**: which `Listing`
-  fields each question keys off is provisional and expected to change. There is deliberately
-  no free-text entry — the buyer only ever picks from the offered questions.
+- `tree.ts` — the questions and their follow-ups, covered by `tree.test.ts`. **Placeholder
+  content**: which `Listing` fields each question keys off is provisional and expected to
+  change. There is deliberately no free-text entry — the buyer only ever picks from the
+  offered questions. A follow-up's `filter` is a pure per-listing predicate, so anything
+  about the *section around* a listing has to arrive as a field on the listing —
+  `sectionInventory` exists for exactly that.
+- `tree.test.ts` runs every shipped follow-up against the real generated model and fails any
+  that leaves fewer than 20 listings standing (10 with 2+ seats, the default quantity
+  filter). A chip a buyer can pick and get a blank map from is the failure mode it guards.
 - `ranking.ts` — pure filter-stack and ranking helpers, covered by `ranking.test.ts`.
   `recommendationReason` has no caller by design; see [DECISION_REASONS.md](./DECISION_REASONS.md).
 - `useDecisionTree.ts` — selection and the loading beats.
@@ -136,7 +142,19 @@ Important MapLibre files:
   up, so three sub-tiers always painted one color.
 - The model-B `premium-perks` question counts **location** perks only — `front_of_section`,
   `aisle`, `vip`, `food_and_drink`. `super_seller` and `ada_accessible` are filterable but do
-  not participate in that question's filter or ranking.
+  not participate in that question's filter or ranking. ADA is a `Perk` so it can be filtered,
+  not because it is an upgrade — do not offer it as a decision-tree perk follow-up.
+- `Listing` carries three derived fields beyond `dealScore`, all computed without touching the
+  seeded `rng` (a new draw in `createListingFromGroup` shifts every later listing's price):
+  `viewScore` (0–10, `model/viewScore.ts` — zone ceiling × row depth, front-of-section nudge,
+  obstruction penalty), `isObstructed` (hashed, ~8%) and `sectionInventory`
+  (`low | medium | high`, `model/inventory.ts` — quartiles of the venue's own seats-remaining
+  distribution, stamped after every section is built).
+- `best-view` ranks on `viewScore`, **not** on `-rowNumber`. That is what keeps a deep lower-box
+  listing ahead of a front-row upper-deck one.
+- The fourth question reads "What's going to sell out?" — not "What is about to go".
+- There is no deal-score follow-up at 10.0 and no view-score follow-up at 10.0: three listings
+  in the venue reach a 10.0 deal score, and the quantity filter empties that set.
 - Do not document row muting as `parentMuted` feature-state driven.
 - The hover-intent hook defaults to `0ms` — effectively immediate — for map and listings-panel
   hover, not a 100ms or 200ms delay. It still accepts a per-caller `delayMs` override, but no
