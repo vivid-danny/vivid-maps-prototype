@@ -10,12 +10,14 @@
 //
 //   node scripts/shot.mjs <url> <out.png> [desktop|mobile] [waitText]
 //
+// WIDTH overrides the desktop viewport width.
+//
 // Do not pass --disable-gpu.
 
 const [, , url, out, mode = 'desktop', waitText = 'Listings'] = process.argv;
 const metrics = mode === 'mobile'
   ? { width: 375, height: 812, deviceScaleFactor: 2, mobile: true }
-  : { width: 1440, height: 960, deviceScaleFactor: 2, mobile: false };
+  : { width: Number(process.env.WIDTH ?? 1440), height: 960, deviceScaleFactor: 2, mobile: false };
 
 const { webSocketDebuggerUrl } = await (await fetch('http://localhost:9222/json/version')).json();
 const ws = new WebSocket(webSocketDebuggerUrl);
