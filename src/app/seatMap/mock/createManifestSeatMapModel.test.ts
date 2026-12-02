@@ -3,8 +3,11 @@ import venueSeatCounts from './venueSeatCounts.json';
 import { createManifestSeatMapModel } from './createManifestSeatMapModel';
 import { isAisleListing } from '../model/perks';
 import { buildRowFeatureId } from '../model/ids';
-import { ZONES } from '../model/zones';
+import { ZONES, getZone } from '../model/zones';
 import { getZoneColor } from '../config/themes';
+import type { Perk } from '../model/types';
+
+const PINNED_FIRST_LISTING = { id: 'listing-362-12-4', price: 7646, dealScore: 4.1 };
 
 function sortRowIds(rowSeatCounts: Record<string, number>): string[] {
   return Object.keys(rowSeatCounts).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
@@ -173,5 +176,39 @@ describe('createManifestSeatMapModel zones', () => {
     for (const zone of ZONES) {
       expect(getZoneColor(zone.id)).toBe(zone.color);
     }
+  });
+});
+
+describe('createManifestSeatMapModel perks', () => {
+  const model = createManifestSeatMapModel();
+
+  it.each<Perk>([
+    'aisle',
+    'front_of_section',
+    'ada_accessible',
+    'food_and_drink',
+    'super_seller',
+    'vip',
+  ])('puts %s on at least one listing', (perk) => {
+    expect(model.listings.some((listing) => listing.perks.includes(perk))).toBe(true);
+  });
+
+  it('leaves every zone with listings behind it', () => {
+    for (const zone of ZONES) {
+      expect(model.listings.some((listing) => getZone(listing.sectionId)?.id === zone.id)).toBe(true);
+    }
+  });
+
+  /**
+   * Perks draw from the same seeded rng as price and dealScore. A new draw
+   * inserted anywhere but after the last existing one shifts every price in
+   * the venue, which no other test would notice.
+   */
+  it('keeps the rng draw order stable', () => {
+    const first = model.listings[0]!;
+
+    expect({ id: first.listingId, price: first.price, dealScore: first.dealScore }).toEqual(
+      PINNED_FIRST_LISTING,
+    );
   });
 });

@@ -45,6 +45,25 @@ const VENUE_EVENT_INFO: EventInfo = {
   venueAddress: '333 W Camden St, Baltimore, MD 21201',
 };
 
+/**
+ * Super Seller is a seller trait, so it's scattered. VIP tracks premium
+ * inventory loosely rather than being confined to one zone — a zone filter that
+ * can never co-occur with a perk filter is a dead combination by construction.
+ * ADA seating is located, not scattered, so it belongs to whole sections.
+ */
+const SUPER_SELLER_PERCENT = 20;
+const VIP_PERCENT = 8;
+const ADA_SECTION_IDS = new Set([
+  '14', '26', '47',       // lower box
+  '214', '246', '278',    // club reserved
+  '316', '344', '372',    // upper out/infield
+]);
+
+/** A stable 0–99 for one listing and one perk, independent of the rng sequence. */
+function percentileFor(listingId: string, salt: string): number {
+  return Math.abs(hashString(`${listingId}-${salt}`)) % 100;
+}
+
 function getPriceRange(sectionId: string): [number, number] {
   const num = parseInt(sectionId, 10);
   if (!isNaN(num)) {
@@ -464,6 +483,14 @@ function createListingFromGroup(
   const priceScore = (1 - (price - priceRange[0]) / (priceRange[1] - priceRange[0])) * 4;
   const dealScore =
     Math.round(Math.max(0, Math.min(10, posScore + priceScore + DEAL_SCORE_BIAS + (rng.random() - 0.5))) * 10) / 10;
+
+  // Derived from the listing id, not drawn from `rng`. This function is called
+  // in a loop on a shared generator, so an extra draw anywhere in it — even
+  // after the last existing one — shifts every subsequent listing's price and
+  // deal score. Hashing is deterministic and costs the sequence nothing.
+  if (percentileFor(listingId, 'seller') < SUPER_SELLER_PERCENT) perks.push('super_seller');
+  if (percentileFor(listingId, 'vip') < VIP_PERCENT) perks.push('vip');
+  if (ADA_SECTION_IDS.has(sectionId)) perks.push('ada_accessible');
 
   const listing: Listing = {
     listingId,
