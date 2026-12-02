@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { SelectChevron } from '../chrome/Icon';
+import { useMemo, useState } from 'react';
+import { ChipSelect, type SelectOption } from '../chrome/Select';
 
 interface TicketDetailCheckoutProps {
   quantityAvailable: number;
@@ -19,26 +19,26 @@ export function TicketDetailCheckout({
 }: TicketDetailCheckoutProps) {
   const [quantity, setQuantity] = useState(Math.min(initialQuantity, quantityAvailable));
 
+  /** Lower-case "ticket(s)" here — this is body copy beside Checkout, not a
+   *  filter chip, and production sets it that way. */
+  const quantityOptions = useMemo<ReadonlyArray<SelectOption<number>>>(
+    () =>
+      Array.from({ length: quantityAvailable }, (_, i) => i + 1).map((n) => ({
+        value: n,
+        label: `${n} ${n === 1 ? 'ticket' : 'tickets'}`,
+      })),
+    [quantityAvailable],
+  );
+
   return (
     <div className={`flex items-center gap-2 ${className}`}>
-      <div className="relative flex h-12 flex-1 items-center justify-between rounded-[4px] border border-line bg-white px-3 text-small text-ink has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-[#CE3197]">
-        <span className="truncate">
-          {quantity} {quantity === 1 ? 'ticket' : 'tickets'}
-        </span>
-        <SelectChevron />
-        <select
-          aria-label="Ticket quantity"
-          value={quantity}
-          onChange={(e) => setQuantity(Number(e.target.value))}
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-        >
-          {Array.from({ length: quantityAvailable }, (_, i) => i + 1).map((n) => (
-            <option key={n} value={n}>
-              {n} {n === 1 ? 'ticket' : 'tickets'}
-            </option>
-          ))}
-        </select>
-      </div>
+      <ChipSelect
+        value={quantity}
+        options={quantityOptions}
+        onChange={setQuantity}
+        ariaLabel="Ticket quantity"
+        className="relative flex h-12 flex-1 cursor-pointer items-center justify-between rounded-[4px] border border-line bg-white px-3 text-small text-ink focus-visible:ring-1 focus-visible:ring-[#CE3197]"
+      />
       <button
         type="button"
         className="h-12 flex-1 cursor-pointer rounded-[4px] bg-[#CE3197] text-body font-medium text-white transition-colors hover:bg-[#B72A86] active:bg-[#A02475]"

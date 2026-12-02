@@ -2,6 +2,14 @@ import { Columns3, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Icon, SelectChevron } from './Icon';
 import { FilterDropdown, resolveChipLabel } from './FilterDropdown';
+import { ChipSelect, type SelectOption } from './Select';
+
+/** The quantity chip always shows its value rather than a count, so it carries
+ *  its own label; these are just the options behind it. */
+const QUANTITY_OPTIONS: ReadonlyArray<SelectOption<number>> = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
+  value: n,
+  label: `${n} ${n === 1 ? 'Ticket' : 'Tickets'}`,
+}));
 import { ScrollRow } from './ScrollRow';
 import { PerkFilterList, PriceFilterList, QuantityFilterList, ZoneFilterList } from './FilterLists';
 import type { Perk } from '../../seatMap/model/types';
@@ -81,9 +89,10 @@ function StaticChip({ label, sizing }: { label: string; sizing: string }) {
 }
 
 /**
- * The main filter row. Price, Perks and Zones are static chips; the Tickets chip
- * is the existing quantity filter — the native <select> is laid transparently over
- * the styled chip so behavior is unchanged while visuals match Figma exactly.
+ * The main filter row. Price, Perks and Zones open a `FilterDropdown`; the
+ * Tickets chip is the quantity filter, a `FilterDropdown` on desktop and a
+ * `ChipSelect` on mobile. Both are UI SDK underneath — nothing here lays a
+ * transparent native `<select>` over a styled chip any more.
  *
  * Chips always keep their intrinsic width — no label is ever shortened. On
  * desktop they share whatever surplus the row has and the row scrolls behind
@@ -253,26 +262,14 @@ export function FilterChips({
       {!onQuantityFilterChange ? (
         <StaticChip label="2 Tickets" sizing={sizing} />
       ) : isMobile ? (
-        <div
-          className={`relative ${SELECT_CHIP} ${sizing} has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-[#D63384]`}
-        >
-          <span className="whitespace-nowrap">
-            {qty} {qty === 1 ? 'Ticket' : 'Tickets'}
-          </span>
-          <SelectChevron />
-          <select
-            aria-label="Ticket quantity"
-            value={qty}
-            onChange={(e) => onQuantityFilterChange(Number(e.target.value))}
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          >
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-              <option key={n} value={n}>
-                {n} {n === 1 ? 'Ticket' : 'Tickets'}
-              </option>
-            ))}
-          </select>
-        </div>
+        <ChipSelect
+          value={qty}
+          options={QUANTITY_OPTIONS}
+          onChange={onQuantityFilterChange}
+          ariaLabel="Ticket quantity"
+          label={`${qty} ${qty === 1 ? 'Ticket' : 'Tickets'}`}
+          className={`relative ${SELECT_CHIP} ${sizing} cursor-pointer focus-visible:ring-1 focus-visible:ring-[#D63384]`}
+        />
       ) : (
         /**
          * The one chip that shows its value rather than a count. Quantity always
@@ -326,8 +323,19 @@ export function FilterChips({
   );
 
   if (isMobile) {
+    /**
+     * Full-bleed, so the row's scroll viewport reaches the real viewport edge:
+     * `-mx-3` cancels the parent's `px-3` and `px-3` puts the inset back as
+     * scrollable padding. Without it the row clips 12px early and slices the
+     * last chip mid-border, which reads as a broken chip rather than as more
+     * chips to scroll to. Same idiom as the sort row in `FilterSheet`.
+     *
+     * No edge arrows here by design — mobile scrolls by touch.
+     */
     return (
-      <div className={`no-scrollbar flex h-8 items-center gap-2 overflow-x-auto ${className ?? ''}`}>
+      <div
+        className={`no-scrollbar -mx-3 flex h-8 items-center gap-2 overflow-x-auto px-3 ${className ?? ''}`}
+      >
         {chips}
       </div>
     );

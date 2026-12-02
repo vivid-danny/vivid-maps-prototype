@@ -170,7 +170,7 @@ export function FilterSheet({
           </button>
         </div>
 
-        <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 py-4">
+        <div className="scroll-gutter flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 py-4">
           {mode === 'zones' ? (
             <ZoneFilterList zones={availableZones} selected={zoneFilter} onToggle={onToggleZone} />
           ) : (

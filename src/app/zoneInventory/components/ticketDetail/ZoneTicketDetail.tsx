@@ -42,7 +42,7 @@ export function ZoneTicketDetail({
 
   return (
     <div className={`flex flex-col min-h-0 bg-white ${className}`}>
-      <div className="flex-1 overflow-y-auto no-scrollbar">
+      <div className="scroll-gutter flex-1 overflow-y-auto">
         <ZoneTicketDetailHeader highlightShapeIds={highlightShapeIds} onBack={onBack} />
         <ZoneTicketDetailInfo listing={listing} />
 

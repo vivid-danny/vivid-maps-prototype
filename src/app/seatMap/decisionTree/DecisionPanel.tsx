@@ -51,7 +51,7 @@ export function DecisionPanel({
             className="h-full py-4 pl-4"
             style={{ width: DECISION_PANEL_WIDTH }}
           >
-            <div className="no-scrollbar h-full overflow-y-auto rounded-lg bg-white p-4">
+            <div className="scroll-gutter h-full overflow-y-auto rounded-lg bg-white p-4">
               <DecisionChips
                 selection={selection}
                 onLevel0Select={onLevel0Select}
