@@ -47,6 +47,10 @@ meaning no matter which surface the buyer used.
   badges already consume.
 - A real Camden Yards zone map. Three named zones is what the current section-range
   buckets and palette support.
+- Per-option result counts, disabled rows, and a per-dropdown Clear button. The
+  empty state (§10) covers the case these would serve.
+- Adopting a UI component library. Considered and declined — see §5. The honest
+  trigger to revisit is a React 19 upgrade undertaken for some other reason.
 
 ### Anti-goals
 
@@ -56,12 +60,19 @@ meaning no matter which surface the buyer used.
   downstream may re-derive what's available.
 - New global state plumbing. `useSeatMapPrototypeViewState` already owns
   `quantityFilter`; these filters live beside it.
+- New files for seams that don't exist yet. Four new files, not ten — see
+  §12.
 
 ## Constraints
 
 - **No popover or dropdown primitive exists** in `src/app`. Every chip in the
   prototype is a styled `<div>` with a transparent native `<select>` laid over it,
   which works only for single-select. The dropdown is new code.
+- **The desktop dropdown must escape an `overflow-hidden` ancestor.** The listings
+  sidebar is `rounded-lg overflow-hidden` (`SeatMapRoot.tsx`, the 40%-width
+  column), and the Figma shows the 400px perks dropdown overlapping the map. An
+  absolutely-positioned panel inside the chip row would be clipped at the sidebar
+  edge.
 - **Zones are not in the data.** `getZoneName()`
   (`mock/createManifestSeatMapModel.ts:48`) derives slugs like `tier-1-primary`
   from the section number; `getZoneColor()` (`config/themes.ts:32`) strips the
@@ -78,16 +89,16 @@ meaning no matter which surface the buyer used.
   not from whatever the map happens to be painting.
 - Sections `996`, `998` and `1000` carry no rows in the manifest — `996` is
   essentially the field outline (469 points). No listings attach, so
-  `useFeatureState` already marks them unavailable and they paint gray. They get
-  zone id `unknown` and never appear in the menu.
+  `useFeatureState` already marks them unavailable and they paint gray. They
+  resolve to no zone and never appear in the menu.
 
 ## Approaches
 
 Three ways to build the desktop menus were considered.
 
-1. **Anchored popover panels** — one small shared component, used by both chips.
-   ~150 lines of new interaction code (anchoring, click-outside, Escape, focus),
-   but it is the only option that supports multi-select and it matches the Figma.
+1. **Anchored dropdown panels** — one small shared component, used by both chips.
+   New interaction code (anchoring, click-outside, Escape), but it is the only
+   option that supports multi-select and it matches the Figma.
 2. **Desktop reuses the mobile All Filters sheet** — almost no new UI, since the
    sheet already renders perk checkboxes. Rejected: a chip labeled "Zones" opening
    a panel that also contains sort, quantity and price is imprecise, and the sheet
@@ -112,13 +123,15 @@ built.
 A new module, `src/app/seatMap/model/zones.ts`, is the single source of truth:
 
 ```ts
-export type ZoneId = 'lower-box' | 'club-reserved' | 'upper-out-infield' | 'unknown';
-
 export interface Zone {
-  id: ZoneId;
+  id: string;      // also the value stored on SectionConfig.zone
   label: string;   // buyer-facing
   color: string;   // the dot in the menu, and the section fill under the zone theme
 }
+
+export const ZONES: Zone[];
+export function getZone(sectionId: string): Zone | undefined;
+export function getAvailableZones(listings: Listing[]): Zone[];
 ```
 
 | Zone id | Label | Color | Sections |
@@ -126,55 +139,44 @@ export interface Zone {
 | `lower-box` | Lower Box | `#D45196` | 1–98 (85) |
 | `club-reserved` | Club Reserved | `#30C096` | 200–299 (36) |
 | `upper-out-infield` | Upper Out/Infield | `#4C85D0` | 300–400 (42) |
-| `unknown` | — | `#B99872` | 996, 998, 1000 |
 
-`zones.ts` exports `getZoneId(sectionId)` — the section-range logic lifted out of
-`getZoneName()` — and `ZONES_BY_ID`. `unknown` is excluded from the menu and from
-`ZONE_OPTIONS`.
+Sections 996, 998 and 1000 return `undefined` — there is no `unknown` zone member
+to exclude from menus, which removes a small piece of ceremony.
 
-`SectionConfig.zone` becomes a `ZoneId` rather than a tier slug. `getZoneColor()`
-reads `ZONES_BY_ID`, keeping its hashed-fallback branch for unrecognized values.
-`ZONE_TIER_COLORS` and the `-primary|-secondary|-tertiary` suffix go away; nothing
-depended on them. The name-pattern branch of `getZoneName()` (VIP/Field/Mezzanine
-and friends) is retained inside `getZoneId()` so a future venue manifest with
-non-numeric section ids still resolves.
+**Zone ids stay plain strings.** `SectionConfig.zone` keeps its `string` type and
+`getZoneColor(zoneName: string)` keeps its signature, now reading `ZONES` with its
+hashed-fallback branch intact. That means `paintExpressions.ts` and `SeatMapRoot`'s
+`zoneColorBySectionId` need no change at all — only the *values* flowing through
+them change, from `tier-1-primary` to `lower-box`. `ZONE_TIER_COLORS` and the
+`-primary|-secondary|-tertiary` suffix go away; nothing depended on them.
 
 **Builder's call:** `Listing` does not gain a `zone` field. The predicate resolves
-`getZoneId(listing.sectionId)`, which is a pure function of data the listing
-already carries. Adding a denormalized field would create a second place for zone
-to be wrong.
+`getZone(listing.sectionId)`, a pure function of data the listing already carries.
+A denormalized field would create a second place for zone to be wrong.
 
 ### 2. Generating all six perks
 
-In `createManifestSeatMapModel.ts`, beside the existing three:
+In `createManifestSeatMapModel.ts`, beside the existing three: `super_seller` and
+`vip` at flat seeded rates, and `ada_accessible` for listings in a fixed list of
+section ids. No location-correlation tuning — a prototype doesn't need it, and the
+only hard requirement is that every menu option has listings behind it.
 
-- `ada_accessible` — listings in the last row of a section, in a fixed subset of
-  sections (deterministic, seeded, roughly one section in eight). ADA seating in a
-  real venue is located, not scattered.
-- `super_seller` — a seeded ~20% of listings. It is a seller trait, so it must not
-  correlate with location.
-- `vip` — ~15% of `club-reserved` listings, plus a sparse ~2% elsewhere. VIP tracks
-  premium inventory without making "VIP + Lower Box" impossible by construction.
-
-All of it goes through the existing `rng` so the map stays deterministic across
-reloads. **The draw order must not be disturbed.** `createListing` draws
-`food_and_drink` at line 482 and then `dealScore` at line 488 from the same `rng`;
-new perk draws must come after *every* existing draw in the function, not after the
-perk block, or every price and deal score in the venue shifts.
+**The draw order must not be disturbed.** `createListing` draws `food_and_drink`
+at line 482 and then `dealScore` at line 488 from the same `rng`; new perk draws
+must come after *every* existing draw in the function, not after the perk block, or
+every price and deal score in the venue shifts. A regression test pins a handful of
+known `listingId` → `price` / `dealScore` pairs so this can't break silently.
 
 ### 3. Deriving the options
 
-A new pure module, `src/app/seatMap/behavior/filterOptions.ts`:
+- Zones: `getAvailableZones(listings)` in `zones.ts`.
+- Perks: a `useMemo` in the view-state hook over `model.listings`, in `PERK_LABELS`
+  order. It is three lines and has one caller; it does not need a module.
 
-```ts
-getAvailablePerks(listings: Listing[]): Perk[]   // in PERK_LABELS order
-getAvailableZones(listings: Listing[]): Zone[]   // in table order, never 'unknown'
-```
-
-Both are computed from `model.listings` — the **unfiltered** set — so the menus
-don't shrink as the buyer narrows. A perk or zone with zero listings in the venue
-never appears; one that merely has zero listings *right now* stays visible and
-selectable, as production does.
+Both read the **unfiltered** `model.listings`, so the menus don't shrink as the
+buyer narrows. A perk or zone with zero listings in the venue never appears; one
+that merely has zero listings *right now* stays visible and selectable, as
+production does.
 
 ### 4. Filter state and the predicate
 
@@ -182,232 +184,248 @@ selectable, as production does.
 
 ```ts
 const [perkFilter, setPerkFilter] = useState<Set<Perk>>(() => new Set());
-const [zoneFilter, setZoneFilter] = useState<Set<ZoneId>>(() => new Set());
+const [zoneFilter, setZoneFilter] = useState<Set<string>>(() => new Set());
 ```
 
-and `matchesFilters` grows two clauses:
+The comparison itself moves out of the hook into `behavior/rules.ts` (which already
+has `rules.test.ts`) as a pure function, so it can be tested without rendering:
 
 ```ts
-listing.quantityAvailable >= quantityFilter
-  && (perkFilter.size === 0 || [...perkFilter].every((p) => listing.perks.includes(p)))
-  && (zoneFilter.size === 0 || zoneFilter.has(getZoneId(listing.sectionId)))
-  && decisionPredicates.every((p) => p(listing))
+export interface ListingFilters { quantity: number; perks: Set<Perk>; zones: Set<string>; }
+export function matchesListingFilters(listing: Listing, f: ListingFilters): boolean;
 ```
+
+```ts
+listing.quantityAvailable >= f.quantity
+  && (f.perks.size === 0 || [...f.perks].every((p) => listing.perks.includes(p)))
+  && (f.zones.size === 0 || f.zones.has(getZone(listing.sectionId)?.id ?? ''))
+```
+
+The hook's `matchesFilters` becomes that call plus `decisionPredicates.every(…)`.
 
 **Builder's call — perks are AND, zones are OR.** Two perks means "has both":
 checking Aisle and Food & Drink asks for a listing that is both, which is what a
 feature checklist means. Two zones means "in either": zones are mutually
-exclusive, so AND would always return nothing. The empty set means no constraint
-in both cases.
+exclusive, so AND would always return nothing. The empty set means no constraint in
+both cases.
 
 Everything downstream is already correct by construction: `listings`,
 `listingsBySection`, `visualSeatAssignments`, `pinsBySection` and the
 selected-listing-cleared effect all read from `matchesFilters`, and
 `useFeatureState` paints a section unavailable when its listing list empties.
-`resetViewState` clears both sets.
+
+A single `clearFilters()` on the hook resets perks, zones and quantity; the mobile
+sheet's Reset and the empty state's action both call it. `resetViewState` calls it
+too.
 
 ### 5. `FilterDropdown` (desktop)
 
-New: `src/app/components/chrome/FilterDropdown.tsx`. A presentational shell —
-anchored panel, white, 8px radius, shadow, `max-h` with internal scroll, the
-caller supplies the content.
+New: `src/app/components/chrome/FilterDropdown.tsx`, holding two layers:
 
-- Anchored under its trigger chip, left-aligned, 4px gap, flipped above when there
-  isn't room below.
+```tsx
+// Layer 1 — the primitive. Popover-shaped, deliberately.
+<Popover open={open} onOpenChange={setOpen}>
+  <PopoverTrigger>{/* any element */}</PopoverTrigger>
+  <PopoverContent>{/* portalled, anchored */}</PopoverContent>
+</Popover>
+
+// Layer 2 — the chip convenience wrapper, the only thing FilterChips uses.
+<FilterDropdown label="Zones" selectedCount={2}>
+  <ZoneFilterList … />
+</FilterDropdown>
+```
+
+`FilterDropdown` composes the primitive and owns the chip's label and active
+styling, so those live with the thing that controls them rather than being threaded
+back through `FilterChips`.
+
+**The primitive's API must match a standard popover's shape**: a trigger element, a
+separately-rendered anchored content panel, and `open` / `onOpenChange` controlled
+from outside — not a `renderPanel` callback, not open state hidden inside the
+component, not a single component that takes both chip props and panel content at
+one level. Evaluated and declined for now: `@ui-sdk/react` (vercel-labs/ui) ships
+exactly this as `Popover`, is genuinely unstyled and documents Tailwind 4 and Vite,
+but it requires React 19 (we are on 18.3.1) and is explicitly beta. Keeping the
+primitive's API Popover-shaped means that swap, if it ever happens, is a mechanical
+change inside this one file rather than a rewrite of both chips. It costs nothing
+today — this is the natural shape for the component anyway.
+
+- Panel rendered through a portal at the app root, positioned from the trigger's
+  `getBoundingClientRect`. This is forced by the sidebar's `overflow-hidden`, not
+  chosen; the same reason `FilterSheet` is hosted at the root.
+- Always opens downward. The chip row sits near the top of the sidebar and the
+  tallest panel (~480px) fits; flip-above logic isn't needed.
 - Closes on outside pointerdown, on Escape, and on a second click of its trigger.
-- Focus moves into the panel on open and returns to the trigger on close.
-  `role="dialog"`, `aria-modal="false"`, labelled by its heading. The trigger
-  carries `aria-expanded` and `aria-haspopup="dialog"`.
+  `aria-expanded` and `aria-haspopup="dialog"` on the trigger, `role="dialog"` on
+  the panel, labelled by its heading.
 - Selections apply immediately — no Apply button. The buyer sees the map narrow
   while the menu is open, which is the whole point of the map being the hero.
-- `z-index` above the filter row and the map, below the ticket detail page and the
-  mobile sheets. Rendered at the app root rather than inside the filter row, so the
-  panel escapes the map container's overflow clipping — the same reason
-  `FilterSheet` is rendered there.
 
 ### 6. Menu content
 
-Two content components, both shared between the desktop dropdown and the mobile
-sheet so there is one definition of each row:
+One new file, `src/app/components/chrome/FilterLists.tsx`, holding both lists and
+the `CheckboxRow` that moves out of `FilterSheet.tsx`. Both lists are used by the
+desktop dropdown and the mobile sheet, so there is one definition of each row.
 
 **`PerkFilterList`** — production's checkbox row: 20px box (pink `#CE3197` when
 checked), lucide icon, bold label, Small/Regular description beneath, aligned to
-the label. `CheckboxRow` already exists in `FilterSheet.tsx` and moves out to be
-shared. `PERK_ICONS` and `PERK_DESCRIPTIONS` currently live in
-`ticketDetail/TicketDetailPerks.tsx` and move to a shared module beside
-`PERK_LABELS` so the menu and the detail page can't drift apart. The sheet's
-`PERK_FILTERS` array of hardcoded descriptions is deleted.
+the label. `PERK_ICONS` and `PERK_DESCRIPTIONS` are already written in
+`ticketDetail/TicketDetailPerks.tsx` and are simply exported from there rather than
+moved — no third home for perk metadata, no import churn for `PERK_LABELS`, which
+stays in `behavior/utils.ts`. The sheet's hardcoded `PERK_FILTERS` array is
+deleted.
 
-**`ZoneFilterList`** — production's zone pill: a full-width row, 1px `line`
-border, 4px radius, a 20px color dot from the zone table, then the label. Selected
-is the teal the sheet's pills already use — `#DAFAFB` fill on a `#086E88` border
-and label. `role="checkbox"` with `aria-checked`, since these are multi-select.
+**`ZoneFilterList`** — production's zone pill: a full-width row, 1px `line` border,
+4px radius, a color dot from `ZONES`, then the label. Selected is the teal the
+sheet's pills already use — `#DAFAFB` fill on a `#086E88` border and label.
+`role="checkbox"` with `aria-checked`, since these are multi-select.
 
 ### 7. Chip labels and the filter row
 
-`StaticChip` is replaced for these two chips by a real trigger that reports its
-state, following production:
+The Perks and Zones chips become `FilterDropdown` triggers that report their state,
+following production:
 
 - none selected → "Perks" / "Zones"
-- one selected → that option's label ("Aisle", "Club Reserved")
+- one selected → that option's label, with `truncate` (CSS only — no text
+  measurement, no fallback branching)
 - more than one → "Perks (2)" / "Zones (3)"
-
-**Builder's call:** if a single selection's label doesn't fit the chip, fall back to
-the count form rather than truncating. "Upper Out/Infield" and "Front of Section"
-won't fit a `flex-1` chip in a 40%-wide sidebar, and the row already switches to
-`grow` when the compare chip or "Find my seats" is present precisely because labels
-were truncating.
 
 An active chip takes the same teal treatment as the selected pills, so the row
 shows at a glance that something is narrowing the map.
 
 The Zones chip currently renders on mobile and desktop; Perks is desktop-only
 (`{!isMobile && <StaticChip label="Perks" …>}`). **Builder's call:** keep that
-split. Mobile reaches perks through All Filters, as the Figma shows, and the
-mobile row is already horizontally scrolling.
+split. Mobile reaches perks through All Filters, as the Figma shows, and the mobile
+row is already horizontally scrolling.
 
 ### 8. Mobile
 
-- **Zones** chip opens a dedicated `ZoneSheet` — centered "Zones" title, X close,
-  `ZoneFilterList`, and the Reset / View Results CTA bar. It reuses `FilterSheet`'s
-  4-phase enter/exit machine and its backdrop and sheet animations, so every mobile
-  surface moves identically. The sheet chrome is close enough to `FilterSheet`'s
-  that the header, backdrop and CTA bar are extracted into a small
-  `FilterSheetShell` rather than copied.
-- **All Filters** gains a Zones section (`ZoneFilterList`) and its existing Premium
-  Perks section becomes live (`PerkFilterList`).
+`FilterSheet` gains a `mode: 'all' | 'zones'` prop and a title derived from it.
+It already owns the 4-phase enter/exit machine, the backdrop, the header and the
+CTA bar; a second sheet component would mean refactoring working animation code for
+no user-visible gain.
+
+- `mode="zones"` renders the "Zones" title and `ZoneFilterList` alone — the
+  Figma's dedicated zone sheet. The Zones chip opens it on mobile.
+- `mode="all"` renders today's All Filters plus a live `PerkFilterList` and a new
+  Zones section.
 - Both CTA bars read **"View N Results"**, N being the current filtered listing
-  count — the Figma shows a live count, and the current sheet's bare "View Results"
-  loses the one piece of feedback that tells a buyer whether their filters went too
-  far.
-- `Reset` clears perks, zones, quantity and sort.
+  count — the Figma shows a live count, and the current bare "View Results" loses
+  the one piece of feedback that tells a buyer whether their filters went too far.
+- `Reset` calls `clearFilters()` and resets sort.
 
 ### 9. Model B
 
 Decided with the user: **a Best Match answer is itself a set of filters**, so the
 two surfaces must not both claim to own the narrowing.
 
-- Touching a perk or zone control while a decision question is active **dismisses
-  and resets the question**. The decision panel returns to its unanswered state,
-  `rankIndex` ordering falls away, and the sort control unlocks and returns to its
-  previous value. The buyer's perk and zone selections survive untouched — they
-  are what the buyer just asked for.
-- With no question active, perks and zones behave as ordinary filters and sort
-  works normally.
-- This replaces predicate composition between the two as the user-visible rule.
-  `decisionPredicates` stays in `matchesFilters` — it is still the mechanism — but
+- Changing a perk or zone selection while a decision question is active
+  **dismisses and resets the question**. The decision panel returns to its
+  unanswered state and `rankIndex` ordering falls away. The buyer's perk and zone
+  selections survive untouched — they are what the buyer just asked for.
+- `useDecisionTree` already has a `reset()` (line 47) and already exposes
+  `hasActiveQuestion`; `reset` only needs adding to the returned object. And
+  because the sort lock is derived from the active question rather than stored,
+  unlocking sort needs no bookkeeping — it falls out for free.
+- **Builder's call:** the reset fires on a *change* to perks or zones, not on
+  merely opening a menu, so a buyer can look without losing their answer.
+- `decisionPredicates` stays in `matchesFilters` — it is still the mechanism — but
   in practice the two sets are never both non-empty.
-
-`useDecisionTree` gains a `reset()` the filter controls call. **Builder's call:** the
-reset fires on a *change* to perks or zones, not on merely opening a menu, so a
-buyer can look without losing their answer.
 
 #### The premium-perks question
 
 `tree.ts:131` ranks by `perkCount(l) * 10 + l.dealScore` and filters on
-`l.perks.length > 0`. With `super_seller` on ~20% of all listings, that ranking
-would be led by a seller trait that says nothing about where you sit.
-
-In scope: `perkCount` becomes a count of **location** perks only —
+`l.perks.length > 0`. Generating three more perks would let a seller trait lead
+that ranking. In scope: `perkCount` counts **location** perks only —
 `front_of_section`, `aisle`, `vip`, `food_and_drink` — and the question's `filter`
 tests for at least one of those. `super_seller` and `ada_accessible` stop
-participating in the premium-perks question entirely; they remain fully
-filterable from the filter row, which is where a buyer who wants them will look.
-`ranking.test.ts` and the `premium-perks` cases in `tree.ts` update accordingly.
+participating in the premium-perks question; they remain fully filterable from the
+filter row, which is where a buyer who wants them will look. A few lines in
+`tree.ts`, plus the `premium-perks` cases in `ranking.test.ts`.
 
-### 10. Empty results and clearing
+### 10. Empty results
 
 Two filters that compose can empty the list, which the quantity picker alone could
-never do. Both of the following are my calls, not the user's — flagged here so
-they can be checked while reading.
+never do. When the filtered list is empty, `ListingsPanel` shows a short message
+with a "Clear filters" action calling `clearFilters()`. Today it renders bare gray
+text; with filters that can genuinely empty the list, a buyer needs a way out that
+doesn't require guessing which filter did it.
 
-- **Desktop clear.** Each dropdown gets a `Clear` text button in its header,
-  shown only when that filter has a selection. Without it the only way back to
-  unfiltered on desktop is reopening each menu and unchecking each row — the
-  prototype panel's Reset also wipes selection, config and comparison, so it isn't
-  a filter control.
-- **Empty state.** When the filtered list is empty, `ListingsPanel` shows a short
-  message with a "Clear filters" action that resets perks, zones and quantity.
-  Today it renders bare gray text; with filters that can genuinely empty the list,
-  a buyer needs a way out that doesn't require guessing which filter did it.
+This is my call, not the user's — flagged so it can be checked while reading. It is
+also the *only* clear affordance: no per-dropdown Clear button, since unchecking
+rows works and the empty state covers the stuck case.
 
-**Structurally impossible combinations.** Perks AND means some pairs return
-nothing — VIP + ADA, for instance. That is acceptable and is what the empty state
-is for. What is not acceptable is a *single* option that can never return
-anything, so the generator must guarantee every perk and every zone has listings
-behind it, and `vip` must not be confined so tightly that VIP + a non-Club-Reserved
-zone is impossible by construction: VIP concentrates in `club-reserved` but appears
-sparsely elsewhere. No per-option result counts and no disabled rows — production
-shows neither, and counts would need a filtered pass per option on every keystroke.
+**Structurally impossible combinations** — VIP + ADA, for instance — are accepted
+and are what the empty state is for. What is not acceptable is a *single* option
+that can never return anything, so the generator must guarantee every perk and
+every zone has listings behind it.
 
 ### 11. Tests
 
-Vitest, alongside the existing `ranking.test.ts` / `rules.test.ts` pattern. The
-pure layers are where the value is:
+Vitest, alongside the existing `ranking.test.ts` / `rules.test.ts` pattern. Pure
+layers only; UI is verified in the browser, per the repo's practice.
 
-- `zones.test.ts` — section id → zone id across each range, the non-numeric
-  patterns, and the three structural sections landing in `unknown`.
-- `filterOptions.test.ts` — options derived from listings; a perk present on no
-  listing is absent; `unknown` never appears among zones.
-- `matchesFilters` — perks AND, zones OR, empty set is no constraint, composition
-  with quantity and with Model B's decision predicates.
-- A generator test asserting all six perks now appear somewhere in the venue, that
-  every zone has listings behind it, and that `vip` appears in at least one
-  non-`club-reserved` section.
+- `zones.test.ts` — section id → zone across each range, the three structural
+  sections resolving to `undefined`, and `getAvailableZones` omitting a zone with
+  no listings.
+- `rules.test.ts` — `matchesListingFilters`: perks AND, zones OR, empty set is no
+  constraint, composed with quantity.
+- `createManifestSeatMapModel.test.ts` — all six perks appear somewhere in the
+  venue, every zone has listings, and a handful of pinned `listingId` → `price` /
+  `dealScore` pairs guarding the rng draw order.
 - `ranking.test.ts` — the premium-perks question ignores `super_seller` and
   `ada_accessible`.
-- A test that changing perks or zones resets an active decision answer and leaves
-  the perk/zone selections in place.
 
-Interaction tests for the dropdown are not proposed; visual verification in the
-browser covers it, per the repo's practice.
+## 12. What's left to the builder
 
-## What's left to the builder
-
-- Dropdown anchoring: plain `getBoundingClientRect` plus a fixed-position panel,
-  or a small hook. No positioning library is in `package.json` and none should be
-  added for this.
-- Whether `ZoneSheet` and `FilterSheet` share one component with a mode prop or two
-  components over a shared shell. The shell extraction is the requirement; the
-  split is the builder's.
+- Dropdown positioning: `getBoundingClientRect` plus a portal. No positioning
+  library is in `package.json` and none should be added for this.
 - Exact dot size, row height and gaps, from the Figma components
   (`FNLdrhpwkTmLlnkqnx8p9G`, `<zone filters>` `3653:29068`; perks dropdown
   `5085:36221`; mobile zone sheet `5085:36339`).
-- The specific sections chosen for ADA inventory, and the exact perk rates, as
-  long as they're seeded and every perk appears somewhere.
+- The specific sections chosen for ADA inventory, and the exact perk rates, as long
+  as they're seeded and every perk appears somewhere.
+- Whether `FilterSheet`'s `mode` is a prop or two small wrappers over one body.
 
 ## Files touched
 
-```
-src/app/seatMap/model/zones.ts                        new
-src/app/seatMap/model/zones.test.ts                   new
-src/app/seatMap/model/perkMeta.ts                     new (labels, icons, descriptions)
-src/app/seatMap/behavior/filterOptions.ts             new
-src/app/seatMap/behavior/filterOptions.test.ts        new
-src/app/components/chrome/FilterDropdown.tsx           new
-src/app/components/chrome/PerkFilterList.tsx           new
-src/app/components/chrome/ZoneFilterList.tsx           new
-src/app/components/chrome/ZoneSheet.tsx                new
-src/app/components/chrome/FilterSheetShell.tsx         new
+Four new files:
 
-src/app/seatMap/state/useSeatMapPrototypeViewState.ts  filter state + predicate
-src/app/seatMap/components/SeatMapRoot.tsx             wiring, sheet hosting
-src/app/components/chrome/FilterChips.tsx              real triggers, labels
-src/app/components/chrome/FilterSheet.tsx              live perks, Zones section, count
-src/app/seatMap/mock/createManifestSeatMapModel.ts     all six perks, ZoneId
-src/app/seatMap/config/themes.ts                       getZoneColor reads the table
-src/app/components/ticketDetail/TicketDetailPerks.tsx  import from perkMeta
-src/app/seatMap/behavior/utils.ts                      PERK_LABELS moves out
+```
+src/app/seatMap/model/zones.ts                         zone table + getZone + getAvailableZones
+src/app/seatMap/model/zones.test.ts
+src/app/components/chrome/FilterDropdown.tsx            trigger chip + portalled panel
+src/app/components/chrome/FilterLists.tsx               PerkFilterList, ZoneFilterList, CheckboxRow
+```
+
+Changed:
+
+```
+src/app/seatMap/behavior/rules.ts                      matchesListingFilters
+src/app/seatMap/behavior/rules.test.ts
+src/app/seatMap/state/useSeatMapPrototypeViewState.ts  filter state, clearFilters, derived options
+src/app/seatMap/components/SeatMapRoot.tsx             wiring, sheet mode
+src/app/components/chrome/FilterChips.tsx              real triggers
+src/app/components/chrome/FilterSheet.tsx              mode prop, live perks, Zones, result count
 src/app/components/ListingsPanel.tsx                   empty state + clear filters
+src/app/seatMap/mock/createManifestSeatMapModel.ts     all six perks, zone ids
+src/app/seatMap/mock/createManifestSeatMapModel.test.ts
+src/app/seatMap/config/themes.ts                       getZoneColor reads ZONES
 src/app/seatMap/decisionTree/tree.ts                   location-only perkCount
-src/app/seatMap/decisionTree/useDecisionTree.ts        reset() for filter changes
-src/app/seatMap/decisionTree/ranking.test.ts           premium-perks cases
-
-CLAUDE.md, INTERACTION.md, PROJECT.md                  document the filters
+src/app/seatMap/decisionTree/useDecisionTree.ts        expose existing reset()
+src/app/seatMap/decisionTree/ranking.test.ts
+src/app/components/ticketDetail/TicketDetailPerks.tsx  export PERK_ICONS/PERK_DESCRIPTIONS
+CLAUDE.md                                              document the filters
 ```
+
+`paintExpressions.ts` and `SeatMapRoot`'s `zoneColorBySectionId` are deliberately
+untouched — keeping `SectionConfig.zone` a `string` means the map layer doesn't
+know the zone ids changed. `INTERACTION.md` and `PROJECT.md` updates are deferred
+until the behavior settles in the browser.
 
 ## Size
 
-A project. The data layer and the predicate are small and well-isolated; the new
-dropdown, the two list components, the mobile sheet and the chip triggers are the
-bulk of it.
+A project, but a smaller one than it first looked. The data layer and the predicate
+are small and well-isolated; the dropdown, the two lists and the chip triggers are
+the bulk of it. A first review of this doc cut it from ten new files to four, mostly
+by refusing shared shells for second callers that don't exist.
