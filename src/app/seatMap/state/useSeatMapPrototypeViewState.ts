@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import type { HoverState, LayoutMode, Listing, PinData, SeatMapModel, SelectionState, ViewMode } from '../model/types';
+import type { HoverState, LayoutMode, Listing, Perk, PinData, SeatMapModel, SelectionState, ViewMode } from '../model/types';
 import { EMPTY_HOVER, EMPTY_SELECTION } from '../model/types';
 import type { SeatMapController } from './useSeatMapController';
-import { clearHover, getToggledSelection, resolvePoleHover } from '../behavior/rules';
+import { clearHover, getToggledSelection, matchesListingFilters, resolvePoleHover } from '../behavior/rules';
+import { PERK_LABELS } from '../behavior/utils';
+import { getAvailableZones } from '../model/zones';
 import { ROW_ZOOM_MIN } from '../maplibre/constants';
 import { deriveVisualSeatAssignments } from '../maplibre/deriveVisualSeatAssignments';
 
@@ -25,6 +27,8 @@ interface UseSeatMapPrototypeViewStateParams {
 
 const NO_PREDICATES: Array<(listing: Listing) => boolean> = [];
 
+const DEFAULT_QUANTITY = 2;
+
 export function useSeatMapPrototypeViewState({
   model,
   layoutMode,
@@ -38,7 +42,24 @@ export function useSeatMapPrototypeViewState({
   const [hoverState, setHoverState] = useState<HoverState>(EMPTY_HOVER);
   const [showControls, setShowControls] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('listings');
-  const [quantityFilter, setQuantityFilter] = useState<number>(2);
+  const [quantityFilter, setQuantityFilter] = useState<number>(DEFAULT_QUANTITY);
+  const [perkFilter, setPerkFilter] = useState<Set<Perk>>(() => new Set());
+  const [zoneFilter, setZoneFilter] = useState<Set<string>>(() => new Set());
+
+  /**
+   * What the menus offer, derived from the venue rather than declared. These
+   * read the unfiltered listings on purpose: a menu that shrank as the buyer
+   * narrowed would hide the option they want to switch to.
+   */
+  const availablePerks = useMemo(() => {
+    const present = new Set<Perk>();
+    for (const listing of model.listings) {
+      for (const perk of listing.perks) present.add(perk);
+    }
+    return (Object.keys(PERK_LABELS) as Perk[]).filter((perk) => present.has(perk));
+  }, [model.listings]);
+
+  const availableZones = useMemo(() => getAvailableZones(model.listings), [model.listings]);
 
   /**
    * One definition of "available to this buyer", used by the list, the seat
@@ -47,10 +68,36 @@ export function useSeatMapPrototypeViewState({
    */
   const matchesFilters = useCallback(
     (listing: Listing) =>
-      listing.quantityAvailable >= quantityFilter
+      matchesListingFilters(listing, { quantity: quantityFilter, perks: perkFilter, zones: zoneFilter })
       && decisionPredicates.every((predicate) => predicate(listing)),
-    [quantityFilter, decisionPredicates],
+    [quantityFilter, perkFilter, zoneFilter, decisionPredicates],
   );
+
+  // Replaced, never mutated — the memo chain downstream keys off set identity.
+  const togglePerk = useCallback((perk: Perk) => {
+    setPerkFilter((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(perk)) next.add(perk);
+      return next;
+    });
+  }, []);
+
+  const toggleZone = useCallback((zoneId: string) => {
+    setZoneFilter((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(zoneId)) next.add(zoneId);
+      return next;
+    });
+  }, []);
+
+  const clearFilters = useCallback(() => {
+    setPerkFilter(new Set());
+    setZoneFilter(new Set());
+    setQuantityFilter(DEFAULT_QUANTITY);
+  }, []);
+
+  const hasActiveFilters =
+    perkFilter.size > 0 || zoneFilter.size > 0 || quantityFilter !== DEFAULT_QUANTITY;
 
   const listings = useMemo(
     () => model.listings.filter(matchesFilters),
@@ -219,8 +266,8 @@ export function useSeatMapPrototypeViewState({
 
   const resetViewState = useCallback(() => {
     clearSelectionState();
-    setQuantityFilter(2);
-  }, [clearSelectionState]);
+    clearFilters();
+  }, [clearSelectionState, clearFilters]);
 
   return {
     selection,
@@ -234,6 +281,14 @@ export function useSeatMapPrototypeViewState({
     pinsBySection,
     quantityFilter,
     setQuantityFilter,
+    perkFilter,
+    zoneFilter,
+    togglePerk,
+    toggleZone,
+    clearFilters,
+    hasActiveFilters,
+    availablePerks,
+    availableZones,
     setShowControls,
     setSelection,
     clearSelectionState,
