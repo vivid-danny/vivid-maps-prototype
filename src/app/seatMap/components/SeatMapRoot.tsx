@@ -70,6 +70,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
   // Sort lives here, not in ListingsPanel: on mobile the filter sheet owns it.
   const [sortBy, setSortBy] = useState<SortBy>('price');
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
+  const [isZoneSheetOpen, setIsZoneSheetOpen] = useState(false);
   const [displayZoom, setDisplayZoom] = useState(ROW_ZOOM_MIN - 1);
   const [controlsResetVersion, setControlsResetVersion] = useState(0);
 
@@ -110,7 +111,10 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
   // The sheet is mobile-only; resizing to desktop would otherwise leave it
   // latched open and it would reappear on the way back.
   useEffect(() => {
-    if (!isMobile) setIsFilterSheetOpen(false);
+    if (!isMobile) {
+      setIsFilterSheetOpen(false);
+      setIsZoneSheetOpen(false);
+    }
   }, [isMobile]);
 
   const navigateFn = useCallback((sel: SelectionState, zoom?: number) => {
@@ -407,6 +411,12 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                       onToggleDecisionPanel={decision.togglePanel}
                       isDecisionActive={decision.hasActiveQuestion}
                       decisionMatchCount={viewState.listings.length}
+                      availablePerks={viewState.availablePerks}
+                      perkFilter={viewState.perkFilter}
+                      onTogglePerk={viewState.togglePerk}
+                      availableZones={viewState.availableZones}
+                      zoneFilter={viewState.zoneFilter}
+                      onToggleZone={viewState.toggleZone}
                     />
                   </div>
                   <ListingsPanel
@@ -571,6 +581,13 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                   onToggleDecisionPanel={decision.togglePanel}
                   isDecisionActive={decision.hasActiveQuestion}
                   decisionMatchCount={viewState.listings.length}
+                  availablePerks={viewState.availablePerks}
+                  perkFilter={viewState.perkFilter}
+                  onTogglePerk={viewState.togglePerk}
+                  availableZones={viewState.availableZones}
+                  zoneFilter={viewState.zoneFilter}
+                  onToggleZone={viewState.toggleZone}
+                  onOpenZones={() => setIsZoneSheetOpen(true)}
                 />
               </div>
               <div className="flex-1 min-h-0 relative overflow-hidden px-3">

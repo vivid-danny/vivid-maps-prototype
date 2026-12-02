@@ -70,7 +70,9 @@ await new Promise((r) => setTimeout(r, 2500));
 for (const selector of (process.env.CLICK ?? '').split('|').filter(Boolean)) {
   const res = await send('Runtime.evaluate', {
     expression: `(() => {
-      const el = document.querySelector(${JSON.stringify(selector)});
+      const raw = ${JSON.stringify(selector)};
+      const m = raw.match(/^(.*)#(\\d+)$/);
+      const el = m ? document.querySelectorAll(m[1])[Number(m[2])] : document.querySelector(raw);
       if (!el) return 'MISSING';
       el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       el.click();

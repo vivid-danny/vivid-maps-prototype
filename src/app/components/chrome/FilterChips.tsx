@@ -1,6 +1,11 @@
 import { Columns3, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Icon, SelectChevron } from './Icon';
+import { FilterDropdown } from './FilterDropdown';
+import { PerkFilterList, ZoneFilterList } from './FilterLists';
+import { PERK_LABELS } from '../../seatMap/behavior/utils';
+import type { Perk } from '../../seatMap/model/types';
+import type { Zone } from '../../seatMap/model/zones';
 import type { ComparisonModel } from '../../seatMap/decisionTree/types';
 
 interface FilterChipsProps {
@@ -33,10 +38,26 @@ interface FilterChipsProps {
    * the sheet is dismissed — it is the only thing on screen reporting that the
    * list the buyer is looking at is a filtered one.
    */
+  /**
+   * Perk and zone filters. They belong to the shared row rather than to any one
+   * comparison model — a buyer who knows they want an aisle seat in Club
+   * Reserved should be able to say so under A, B and off alike.
+   */
+  availablePerks?: Perk[];
+  perkFilter?: Set<Perk>;
+  onTogglePerk?: (perk: Perk) => void;
+  availableZones?: Zone[];
+  zoneFilter?: Set<string>;
+  onToggleZone?: (zoneId: string) => void;
+  /** Mobile only: the Zones chip opens a sheet rather than a dropdown. */
+  onOpenZones?: () => void;
   isDecisionActive?: boolean;
   /** How many listings survived the answer, shown on the active trigger. */
   decisionMatchCount?: number;
 }
+
+const EMPTY_PERKS: Set<Perk> = new Set();
+const EMPTY_ZONES: Set<string> = new Set();
 
 /** Figma <Select>: 32px min-height, gray/200 border, 4px radius, centered label + chevron. */
 const SELECT_CHIP =
@@ -74,9 +95,24 @@ export function FilterChips({
   onToggleDecisionPanel,
   isDecisionActive = false,
   decisionMatchCount = 0,
+  availablePerks = [],
+  perkFilter = EMPTY_PERKS,
+  onTogglePerk,
+  availableZones = [],
+  zoneFilter = EMPTY_ZONES,
+  onToggleZone,
+  onOpenZones,
 }: FilterChipsProps) {
   const qty = quantityFilter ?? 2;
   const isMobile = variant === 'mobile';
+  const selectedZoneLabels = availableZones
+    .filter((zone) => zoneFilter.has(zone.id))
+    .map((zone) => zone.label);
+  const zoneChipLabel = selectedZoneLabels.length === 0
+    ? 'Zones'
+    : selectedZoneLabels.length === 1
+      ? selectedZoneLabels[0]
+      : `Zones (${selectedZoneLabels.length})`;
   const showCompare = comparisonModel === 'a' && comparedCount > 0 && !!onOpenComparison;
   const showDecisionTrigger = comparisonModel === 'b' && !!onToggleDecisionPanel;
   // Desktop normally splits the row into equal chips (`flex-1`, zero basis). Once the
@@ -214,9 +250,40 @@ export function FilterChips({
         <StaticChip label="2 Tickets" sizing={sizing} />
       )}
 
-      {!isMobile && <StaticChip label="Perks" sizing={sizing} />}
+      {!isMobile && onTogglePerk && (
+        <FilterDropdown
+          label="Perks"
+          selectedLabels={[...perkFilter].map((perk) => PERK_LABELS[perk])}
+          sizing={sizing}
+        >
+          <h3 className="mb-3 text-[18px] font-bold leading-[22.5px] text-ink">Features</h3>
+          <PerkFilterList perks={availablePerks} selected={perkFilter} onToggle={onTogglePerk} />
+        </FilterDropdown>
+      )}
 
-      <StaticChip label="Zones" sizing={sizing} />
+      {isMobile ? (
+        <button
+          type="button"
+          onClick={onOpenZones}
+          className={`${SELECT_CHIP} ${sizing} cursor-pointer transition-colors ${
+            zoneFilter.size > 0
+              ? '!border-[#086E88] !bg-[#DAFAFB] !text-[#086E88]'
+              : 'hover:bg-surface-50'
+          }`}
+        >
+          <span className="truncate">{zoneChipLabel}</span>
+          <SelectChevron />
+        </button>
+      ) : onToggleZone ? (
+        <FilterDropdown
+          label="Zones"
+          selectedLabels={selectedZoneLabels}
+          sizing={sizing}
+        >
+          <h3 className="mb-3 text-[18px] font-bold leading-[22.5px] text-ink">Filter by Zone</h3>
+          <ZoneFilterList zones={availableZones} selected={zoneFilter} onToggle={onToggleZone} />
+        </FilterDropdown>
+      ) : null}
 
       {isMobile && compareChip}
     </div>
