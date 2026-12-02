@@ -430,6 +430,8 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                     onSortByChange={setSortBy}
                     onSelectListing={viewState.handleSelectFromPanel}
                     onHoverListing={viewState.handleHoverFromPanel}
+                  hasActiveFilters={viewState.hasActiveFilters}
+                  onClearFilters={viewState.clearFilters}
                     disableHover={isMobile}
                   />
                 </div>
@@ -603,6 +605,8 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                   showHeader={false}
                   onSelectListing={viewState.handleSelectFromPanel}
                   onHoverListing={viewState.handleHoverFromPanel}
+                  hasActiveFilters={viewState.hasActiveFilters}
+                  onClearFilters={viewState.clearFilters}
                   disableHover={isMobile}
                   onPolePosition={viewState.handlePolePosition}
                 />

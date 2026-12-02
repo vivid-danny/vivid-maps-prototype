@@ -23,6 +23,13 @@ interface ListingsPanelProps {
   disableHover?: boolean;
   onPolePosition?: (listing: Listing | null) => void;
   /**
+   * Perks, zones and quantity composed can empty the list, which the quantity
+   * picker alone never could. When they have, the buyer needs a way out that
+   * doesn't require guessing which filter did it.
+   */
+  hasActiveFilters?: boolean;
+  onClearFilters?: () => void;
+  /**
    * listingId -> position in an upstream ranking. Present only while a model-B
    * question is active: the question supplies the order, so `sortBy` steps aside
    * and the header reads "Best Match".
@@ -57,6 +64,8 @@ export function ListingsPanel({
   onHoverListing,
   disableHover,
   onPolePosition,
+  hasActiveFilters = false,
+  onClearFilters,
   rankIndex = null,
   recommendedCount = 0,
   rerankKey = null,
@@ -200,12 +209,25 @@ export function ListingsPanel({
             </div>
           </div>
         ) : sortedListings.length === 0 ? (
-          <div className="text-center text-gray-400 text-sm py-8">
-            {rankIndex
-              ? 'No matches for this filter. Try a different option.'
-              : selection.sectionId
-                ? 'No tickets in this section'
-                : 'No tickets available'}
+          <div className="flex flex-col items-center gap-3 py-8 text-center">
+            <p className="text-sm text-gray-400">
+              {hasActiveFilters && onClearFilters
+                ? 'No tickets match these filters.'
+                : rankIndex
+                  ? 'No matches for this filter. Try a different option.'
+                  : selection.sectionId
+                    ? 'No tickets in this section'
+                    : 'No tickets available'}
+            </p>
+            {hasActiveFilters && onClearFilters && (
+              <button
+                type="button"
+                onClick={onClearFilters}
+                className="cursor-pointer rounded-[4px] border border-line bg-white px-3 py-1.5 text-small font-medium text-ink transition-colors hover:bg-surface-50"
+              >
+                Clear filters
+              </button>
+            )}
           </div>
         ) : (
           <motion.div
