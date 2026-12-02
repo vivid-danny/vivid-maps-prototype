@@ -38,14 +38,34 @@ There is no dedicated lint script in `package.json`. Visual verification is stil
   surviving listing paint as unavailable, exactly as the quantity filter makes them.
 - While a model-B question is active, `ListingsPanel` takes its order from an upstream
   `rankIndex` and the sort control reads "Best Match" and is locked.
-- Perks and Zones are real multi-select filters in the shared filter row, available under
-  **every** comparison model — A, B and off. They are applied in
+- Price, Tickets, Perks and Zones are all real filters in the shared filter row, available
+  under **every** comparison model — A, B and off. They are applied in
   `useSeatMapPrototypeViewState` through `matchesListingFilters` (`behavior/rules.ts`)
   alongside quantity, so one definition of "available to this buyer" drives the list, the
   pins, the seat assignments and the section paint. **Perks are AND** — two checked means a
   listing with both — and **zones are OR**, because a section belongs to exactly one zone.
   An empty set constrains nothing. Options come from the *unfiltered* `model.listings`, so
   a menu never shrinks as the buyer narrows.
+- The Price dropdown holds two **radio** groups: a price band (`maxPrice`, cents,
+  **exclusive** — "Under $100" excludes $100.00) and a deal-score floor (`minDealScore`,
+  **inclusive** — "10.0 only" keeps exactly 10.0). Each group offers an explicit "Any"
+  rather than asking the buyer to un-pick their way back to no filter. The ladder runs
+  6.0 / 7.0 / 8.0 / 9.0 / 10.0, and each row's description names the word
+  `DealScorePill` prints at that floor, so the menu and the cards agree.
+- Control shape carries the rule: `CheckboxRow` for multi-select (perks, zones) and
+  `RadioRow` for one-of (price, deal score). Both are one `ChoiceRow` underneath, so the
+  row layout stays identical across the dropdowns and the mobile sheet.
+- On desktop every chip is a `FilterDropdown`; the only native `<select>` left is the mobile
+  quantity chip, and the only `StaticChip` left is the read-only quantity fallback for
+  callers that pass no `onQuantityFilterChange`.
+- Chips never shorten a label. They keep their intrinsic width, share only the row's
+  surplus, and the desktop row scrolls behind edge arrows (`ScrollRow`) once they stop
+  fitting. An arrow shows only while its direction can move; mobile scrolls by touch and
+  gets none.
+- Every chip reads the same way — its own name plus how many of *its* options are on
+  ("Zones (1)", "Price (2)"), never the selected option's name. The one exception is
+  quantity, which always holds a value and so shows it ("2 Tickets"), teal only away from
+  the default.
 - Zone id, buyer-facing label and color all come from `model/zones.ts`. `SectionConfig.zone`
   holds a zone id and `getZoneColor` reads the same table, which is why `paintExpressions.ts`
   and `SeatMapRoot`'s `zoneColorBySectionId` needed no change. The three zones are
@@ -108,8 +128,9 @@ Important MapLibre files:
 ## Accuracy Notes
 
 - Do not document row/seat unavailable state as `feature-state` driven.
-- Perks and Zones are no longer static chips, and perks are no longer decorative — all six
-  `Perk` values now land on listings. Only Price remains a `StaticChip`.
+- No chip in the filter row is decorative any more. Price is a real two-control dropdown,
+  not a `StaticChip`, and all six `Perk` values land on listings. The mobile All Filters
+  sheet's price section is live too — there is no "$28 – $1,350+" display left.
 - There is no `tier-N-primary` zone slug and no `ZONE_TIER_COLORS`. Both were vestigial:
   `getZoneColor` stripped the `-primary|-secondary|-tertiary` suffix before looking anything
   up, so three sub-tiers always painted one color.

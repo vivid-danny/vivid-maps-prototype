@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import type { Perk, SortBy } from '../../seatMap/model/types';
-import { PerkFilterList, ZoneFilterList } from './FilterLists';
+import {
+  PILL_BASE,
+  PILL_OFF,
+  PILL_ON,
+  PerkFilterList,
+  PriceFilterList,
+  QuantityFilterList,
+  ZoneFilterList,
+} from './FilterLists';
 import type { Zone } from '../../seatMap/model/zones';
 
 type SheetPhase = 'closed' | 'entering' | 'open' | 'exiting';
@@ -20,6 +28,10 @@ interface FilterSheetProps {
   availableZones: Zone[];
   zoneFilter: Set<string>;
   onToggleZone: (zoneId: string) => void;
+  maxPrice: number | null;
+  onMaxPriceChange: (maxPrice: number | null) => void;
+  minDealScore: number;
+  onMinDealScoreChange: (minDealScore: number) => void;
   /** Clears perks, zones and quantity together — the sheet's Reset. */
   onClearFilters: () => void;
   /** Live count on the CTA, so a buyer can see when they've narrowed too far. */
@@ -39,15 +51,6 @@ const SORT_OPTIONS: Array<{ value: SortBy; label: string }> = [
   { value: 'price', label: 'Lowest Price' },
   { value: 'dealScore', label: 'Deal Score' },
 ];
-
-/**
- * Production's filter pill: 32px tall, 4px radius, Small/Regular label.
- * Selected is teal — teal/100 fill on a teal/600 border and label.
- */
-const PILL_BASE =
-  'flex h-8 items-center justify-center rounded-[4px] border px-3 text-small font-normal transition-colors';
-const PILL_OFF = 'border-line bg-white text-ink hover:bg-surface-50';
-const PILL_ON = 'border-[#086E88] bg-[#DAFAFB] text-[#086E88]';
 
 /** Titles/Title SM — 18/22.5 Bold. Production's section heading. */
 function SectionTitle({ children, hint }: { children: React.ReactNode; hint?: string }) {
@@ -84,6 +87,10 @@ export function FilterSheet({
   availableZones,
   zoneFilter,
   onToggleZone,
+  maxPrice,
+  onMaxPriceChange,
+  minDealScore,
+  onMinDealScoreChange,
   onClearFilters,
   resultCount,
   mode = 'all',
@@ -195,39 +202,17 @@ export function FilterSheet({
 
           <section className="flex flex-col gap-3">
             <SectionTitle>Number of Tickets</SectionTitle>
-            <div className="grid grid-cols-4 gap-2">
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
-                const isActive = n === quantityFilter;
-                return (
-                  <button
-                    key={n}
-                    type="button"
-                    aria-label={`${n} ${n === 1 ? 'ticket' : 'tickets'}`}
-                    aria-pressed={isActive}
-                    onClick={() => onQuantityFilterChange(n)}
-                    className={`${PILL_BASE} w-full cursor-pointer ${isActive ? PILL_ON : PILL_OFF}`}
-                  >
-                    {n === 8 ? '8+' : n}
-                  </button>
-                );
-              })}
-            </div>
+            <QuantityFilterList quantity={quantityFilter} onQuantityChange={onQuantityFilterChange} />
           </section>
 
-          {/* Price is visual only — the prototype has no data behind it. */}
           <section className="flex flex-col gap-3">
             <SectionTitle>Price per ticket</SectionTitle>
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 flex-1 items-center justify-center rounded-[4px] border border-line bg-white text-small font-normal text-ink">
-                $28
-              </span>
-              <span aria-hidden className="text-small font-normal text-ink">
-                –
-              </span>
-              <span className="flex h-8 flex-1 items-center justify-center rounded-[4px] border border-line bg-white text-small font-normal text-ink">
-                $1,350+
-              </span>
-            </div>
+            <PriceFilterList
+              maxPrice={maxPrice}
+              onMaxPriceChange={onMaxPriceChange}
+              minDealScore={minDealScore}
+              onMinDealScoreChange={onMinDealScoreChange}
+            />
           </section>
 
           <section className="flex flex-col gap-3">

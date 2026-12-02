@@ -2,8 +2,8 @@ import { Columns3, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Icon, SelectChevron } from './Icon';
 import { FilterDropdown, resolveChipLabel } from './FilterDropdown';
-import { PerkFilterList, ZoneFilterList } from './FilterLists';
-import { PERK_LABELS } from '../../seatMap/behavior/utils';
+import { ScrollRow } from './ScrollRow';
+import { PerkFilterList, PriceFilterList, QuantityFilterList, ZoneFilterList } from './FilterLists';
 import type { Perk } from '../../seatMap/model/types';
 import type { Zone } from '../../seatMap/model/zones';
 import type { ComparisonModel } from '../../seatMap/decisionTree/types';
@@ -49,6 +49,13 @@ interface FilterChipsProps {
   availableZones?: Zone[];
   zoneFilter?: Set<string>;
   onToggleZone?: (zoneId: string) => void;
+  /** Price band (cents, exclusive) and deal-score floor — one dropdown, two controls. */
+  maxPrice?: number | null;
+  onMaxPriceChange?: (maxPrice: number | null) => void;
+  minDealScore?: number;
+  onMinDealScoreChange?: (minDealScore: number) => void;
+  /** How many of the price dropdown's two controls are set. */
+  priceFilterCount?: number;
   /** Mobile only: the Zones chip opens a sheet rather than a dropdown. */
   onOpenZones?: () => void;
   isDecisionActive?: boolean;
@@ -61,13 +68,13 @@ const EMPTY_ZONES: Set<string> = new Set();
 
 /** Figma <Select>: 32px min-height, gray/200 border, 4px radius, centered label + chevron. */
 const SELECT_CHIP =
-  'flex min-h-8 min-w-0 items-center justify-center gap-1 rounded border border-line bg-white px-3 py-1 text-small font-normal text-ink';
+  'flex min-h-8 shrink-0 items-center justify-center gap-1 rounded border border-line bg-white px-3 py-1 text-small font-normal text-ink';
 
-/** Static, non-interactive select chip (price / perks / zones). Visual only. */
+/** Static, non-interactive select chip — only the read-only quantity fallback left. */
 function StaticChip({ label, sizing }: { label: string; sizing: string }) {
   return (
     <button type="button" className={`${SELECT_CHIP} ${sizing}`}>
-      <span className="truncate">{label}</span>
+      <span className="whitespace-nowrap">{label}</span>
       <SelectChevron />
     </button>
   );
@@ -78,8 +85,10 @@ function StaticChip({ label, sizing }: { label: string; sizing: string }) {
  * is the existing quantity filter — the native <select> is laid transparently over
  * the styled chip so behavior is unchanged while visuals match Figma exactly.
  *
- * Desktop distributes the chips evenly across the row. Mobile can't fit them, so
- * the row scrolls horizontally and chips keep their intrinsic width.
+ * Chips always keep their intrinsic width — no label is ever shortened. On
+ * desktop they share whatever surplus the row has and the row scrolls behind
+ * edge arrows once they stop fitting, which is the normal case under model B.
+ * Mobile scrolls by touch, so it gets no arrows.
  */
 export function FilterChips({
   className,
@@ -102,22 +111,23 @@ export function FilterChips({
   zoneFilter = EMPTY_ZONES,
   onToggleZone,
   onOpenZones,
+  maxPrice = null,
+  onMaxPriceChange,
+  minDealScore = 0,
+  onMinDealScoreChange,
+  priceFilterCount = 0,
 }: FilterChipsProps) {
   const qty = quantityFilter ?? 2;
   const isMobile = variant === 'mobile';
-  const selectedZoneLabels = availableZones
-    .filter((zone) => zoneFilter.has(zone.id))
-    .map((zone) => zone.label);
+  const selectedZoneLabels = availableZones.filter((zone) => zoneFilter.has(zone.id));
   const showCompare = comparisonModel === 'a' && comparedCount > 0 && !!onOpenComparison;
   const showDecisionTrigger = comparisonModel === 'b' && !!onToggleDecisionPanel;
-  // Desktop normally splits the row into equal chips (`flex-1`, zero basis). Once the
-  // compare chip claims its ~54px there isn't enough left for four equal chips to hold
-  // their labels, so switch to `grow`: each chip starts at its content width and only
-  // the surplus is shared, which keeps "$28 - $1,350" and "2 Tickets" intact.
-  // Model B's trigger claims the same kind of room the compare chip does, so it
-  // forces the same switch — otherwise "$28 - $1,350" and "2 Tickets" truncate.
-  const sizing = isMobile ? 'shrink-0' : showCompare || showDecisionTrigger ? 'grow' : 'flex-1';
-  const zoneChipLabel = resolveChipLabel('Zones', selectedZoneLabels, sizing);
+  // Every chip starts at its content width; desktop shares only the surplus, so a
+  // row with room still reads as a filled row and a row without one overflows
+  // into the scroller rather than squeezing "$28 - $1,350" or "Club Reserved".
+  const sizing = isMobile ? '' : 'grow';
+  const zoneChipLabel = resolveChipLabel('Zones', selectedZoneLabels.length);
+  const showPriceDropdown = !isMobile && !!onMaxPriceChange && !!onMinDealScoreChange;
 
   // Neutral chip, same weight as the filters it sits beside — it reports state, it
   // isn't a call to action, and a pink fill here reads as a pressed toggle.
@@ -197,12 +207,8 @@ export function FilterChips({
     </button>
   ) : null;
 
-  return (
-    <div
-      className={`flex h-8 items-center gap-2 ${
-        isMobile ? 'no-scrollbar overflow-x-auto' : ''
-      } ${className ?? ''}`}
-    >
+  const chips = (
+    <>
       {isMobile && (
         <button
           type="button"
@@ -219,13 +225,38 @@ export function FilterChips({
 
       {decisionTrigger}
 
-      <StaticChip label="$28 - $1,350" sizing={sizing} />
+      {showPriceDropdown ? (
+        <FilterDropdown label="Price" selectedCount={priceFilterCount} sizing={sizing}>
+          <h3 className="mb-3 text-[18px] font-bold leading-[22.5px] text-ink">Price per ticket</h3>
+          <PriceFilterList
+            maxPrice={maxPrice}
+            onMaxPriceChange={onMaxPriceChange!}
+            minDealScore={minDealScore}
+            onMinDealScoreChange={onMinDealScoreChange!}
+          />
+        </FilterDropdown>
+      ) : (
+        <button
+          type="button"
+          onClick={onOpenFilters}
+          className={`${SELECT_CHIP} ${sizing} cursor-pointer transition-colors ${
+            priceFilterCount > 0
+              ? '!border-[#086E88] !bg-[#DAFAFB] !text-[#086E88]'
+              : 'hover:bg-surface-50'
+          }`}
+        >
+          <span className="whitespace-nowrap">{resolveChipLabel('Price', priceFilterCount)}</span>
+          <SelectChevron />
+        </button>
+      )}
 
-      {onQuantityFilterChange ? (
+      {!onQuantityFilterChange ? (
+        <StaticChip label="2 Tickets" sizing={sizing} />
+      ) : isMobile ? (
         <div
           className={`relative ${SELECT_CHIP} ${sizing} has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-[#D63384]`}
         >
-          <span className="truncate">
+          <span className="whitespace-nowrap">
             {qty} {qty === 1 ? 'Ticket' : 'Tickets'}
           </span>
           <SelectChevron />
@@ -243,13 +274,26 @@ export function FilterChips({
           </select>
         </div>
       ) : (
-        <StaticChip label="2 Tickets" sizing={sizing} />
+        /**
+         * The one chip that shows its value rather than a count. Quantity always
+         * holds one, so "Tickets (1)" would hide the only thing worth reading;
+         * the default — 2 — is the absence of a choice, so it reads as plain
+         * rather than selected.
+         */
+        <FilterDropdown
+          label={`${qty} ${qty === 1 ? 'Ticket' : 'Tickets'}`}
+          selectedCount={0}
+          sizing={`${sizing} ${qty !== 2 ? '!border-[#086E88] !bg-[#DAFAFB] !text-[#086E88]' : ''}`}
+        >
+          <h3 className="mb-3 text-[18px] font-bold leading-[22.5px] text-ink">Number of Tickets</h3>
+          <QuantityFilterList quantity={qty} onQuantityChange={onQuantityFilterChange} />
+        </FilterDropdown>
       )}
 
       {!isMobile && onTogglePerk && (
         <FilterDropdown
           label="Perks"
-          selectedLabels={[...perkFilter].map((perk) => PERK_LABELS[perk])}
+          selectedCount={perkFilter.size}
           sizing={sizing}
         >
           <h3 className="mb-3 text-[18px] font-bold leading-[22.5px] text-ink">Features</h3>
@@ -267,21 +311,27 @@ export function FilterChips({
               : 'hover:bg-surface-50'
           }`}
         >
-          <span className="truncate">{zoneChipLabel}</span>
+          <span className="whitespace-nowrap">{zoneChipLabel}</span>
           <SelectChevron />
         </button>
       ) : onToggleZone ? (
-        <FilterDropdown
-          label="Zones"
-          selectedLabels={selectedZoneLabels}
-          sizing={sizing}
-        >
+        <FilterDropdown label="Zones" selectedCount={selectedZoneLabels.length} sizing={sizing}>
           <h3 className="mb-3 text-[18px] font-bold leading-[22.5px] text-ink">Filter by Zone</h3>
           <ZoneFilterList zones={availableZones} selected={zoneFilter} onToggle={onToggleZone} />
         </FilterDropdown>
       ) : null}
 
       {isMobile && compareChip}
-    </div>
+    </>
   );
+
+  if (isMobile) {
+    return (
+      <div className={`no-scrollbar flex h-8 items-center gap-2 overflow-x-auto ${className ?? ''}`}>
+        {chips}
+      </div>
+    );
+  }
+
+  return <ScrollRow className={className}>{chips}</ScrollRow>;
 }

@@ -231,6 +231,20 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
     () => supersedeDecision(viewState.clearFilters)(),
     [supersedeDecision, viewState.clearFilters],
   );
+  // Quantity and price are explicit filters too, so they supersede an answer on
+  // the same rule — the buyer's own narrowing outranks the one they were offered.
+  const setQuantityFilter = useCallback(
+    (quantity: number) => supersedeDecision(viewState.setQuantityFilter)(quantity),
+    [supersedeDecision, viewState.setQuantityFilter],
+  );
+  const setMaxPrice = useCallback(
+    (maxPrice: number | null) => supersedeDecision(viewState.setMaxPrice)(maxPrice),
+    [supersedeDecision, viewState.setMaxPrice],
+  );
+  const setMinDealScore = useCallback(
+    (minDealScore: number) => supersedeDecision(viewState.setMinDealScore)(minDealScore),
+    [supersedeDecision, viewState.setMinDealScore],
+  );
 
   const zoneColorBySectionId = useMemo(() => {
     const map = new Map<string, string>();
@@ -433,7 +447,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                     <EventDetails eventInfo={model.eventInfo} variant="desktop" />
                     <FilterChips
                       quantityFilter={viewState.quantityFilter}
-                      onQuantityFilterChange={viewState.setQuantityFilter}
+                      onQuantityFilterChange={setQuantityFilter}
                       comparedCount={comparison.comparedCount}
                       onOpenComparison={comparison.openComparison}
                       comparisonModel={comparisonModel}
@@ -447,6 +461,11 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                       availableZones={viewState.availableZones}
                       zoneFilter={viewState.zoneFilter}
                       onToggleZone={toggleZone}
+                      maxPrice={viewState.maxPrice}
+                      onMaxPriceChange={setMaxPrice}
+                      minDealScore={viewState.minDealScore}
+                      onMinDealScoreChange={setMinDealScore}
+                      priceFilterCount={viewState.priceFilterCount}
                     />
                   </div>
                   <ListingsPanel
@@ -603,7 +622,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                 <FilterChips
                   variant="mobile"
                   quantityFilter={viewState.quantityFilter}
-                  onQuantityFilterChange={viewState.setQuantityFilter}
+                  onQuantityFilterChange={setQuantityFilter}
                   onOpenFilters={() => setIsFilterSheetOpen(true)}
                   isFiltersOpen={isFilterSheetOpen}
                   comparedCount={comparison.comparedCount}
@@ -619,6 +638,11 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                   availableZones={viewState.availableZones}
                   zoneFilter={viewState.zoneFilter}
                   onToggleZone={toggleZone}
+                  maxPrice={viewState.maxPrice}
+                  onMaxPriceChange={setMaxPrice}
+                  minDealScore={viewState.minDealScore}
+                  onMinDealScoreChange={setMinDealScore}
+                  priceFilterCount={viewState.priceFilterCount}
                   onOpenZones={() => setIsZoneSheetOpen(true)}
                 />
               </div>
@@ -699,7 +723,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
           sortBy={sortBy}
           onSortByChange={setSortBy}
           quantityFilter={viewState.quantityFilter}
-          onQuantityFilterChange={viewState.setQuantityFilter}
+          onQuantityFilterChange={setQuantityFilter}
           onClose={() => setIsFilterSheetOpen(false)}
           availablePerks={viewState.availablePerks}
           perkFilter={viewState.perkFilter}
@@ -707,6 +731,10 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
           availableZones={viewState.availableZones}
           zoneFilter={viewState.zoneFilter}
           onToggleZone={toggleZone}
+          maxPrice={viewState.maxPrice}
+          onMaxPriceChange={setMaxPrice}
+          minDealScore={viewState.minDealScore}
+          onMinDealScoreChange={setMinDealScore}
           onClearFilters={clearFilters}
           resultCount={viewState.listings.length}
         />
@@ -716,7 +744,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
           sortBy={sortBy}
           onSortByChange={setSortBy}
           quantityFilter={viewState.quantityFilter}
-          onQuantityFilterChange={viewState.setQuantityFilter}
+          onQuantityFilterChange={setQuantityFilter}
           onClose={() => setIsZoneSheetOpen(false)}
           availablePerks={viewState.availablePerks}
           perkFilter={viewState.perkFilter}
@@ -724,6 +752,10 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
           availableZones={viewState.availableZones}
           zoneFilter={viewState.zoneFilter}
           onToggleZone={toggleZone}
+          maxPrice={viewState.maxPrice}
+          onMaxPriceChange={setMaxPrice}
+          minDealScore={viewState.minDealScore}
+          onMinDealScoreChange={setMinDealScore}
           onClearFilters={clearFilters}
           resultCount={viewState.listings.length}
         />

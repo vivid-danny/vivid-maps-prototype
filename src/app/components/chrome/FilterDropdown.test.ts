@@ -3,25 +3,16 @@ import { resolveChipLabel } from './FilterDropdown';
 
 describe('resolveChipLabel', () => {
   it('reads as the filter name when nothing is selected', () => {
-    expect(resolveChipLabel('Zones', [], 'flex-1')).toBe('Zones');
-  });
-
-  it('reads as the option itself on the mobile row, which can hold it', () => {
-    expect(resolveChipLabel('Zones', ['Club Reserved'], 'shrink-0')).toBe('Club Reserved');
+    expect(resolveChipLabel('Zones', 0)).toBe('Zones');
   });
 
   /**
-   * Desktop sizes chips to share the row — `flex-1` equally, `grow` once the
-   * compare chip or "Find my seats" has taken its space. Neither fits "Club
-   * Reserved", and "Club Reser…" says less than the count plus the filter's own
-   * name does.
+   * Every chip reports the same thing — how many of its own options are on —
+   * so a buyer reads the row the same way whichever filter they opened.
    */
-  it.each(['flex-1', 'grow'])('falls back to the count with %s sizing', (sizing) => {
-    expect(resolveChipLabel('Zones', ['Club Reserved'], sizing)).toBe('Zones (1)');
-  });
-
-  it('reads as a count whenever more than one is selected', () => {
-    expect(resolveChipLabel('Perks', ['Aisle', 'VIP'], 'shrink-0')).toBe('Perks (2)');
-    expect(resolveChipLabel('Perks', ['Aisle', 'VIP'], 'flex-1')).toBe('Perks (2)');
+  it('reads as the filter name and its count once anything is selected', () => {
+    expect(resolveChipLabel('Zones', 1)).toBe('Zones (1)');
+    expect(resolveChipLabel('Perks', 2)).toBe('Perks (2)');
+    expect(resolveChipLabel('Price', 1)).toBe('Price (1)');
   });
 });

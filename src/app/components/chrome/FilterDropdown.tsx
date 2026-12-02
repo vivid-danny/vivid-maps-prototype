@@ -100,7 +100,11 @@ export function PopoverContent({
     }
     const measure = () => {
       const rect = triggerRef.current?.getBoundingClientRect();
-      if (rect) setPosition({ top: rect.bottom + 4, left: rect.left });
+      if (!rect) return;
+      const next = { top: rect.bottom + 4, left: rect.left };
+      // Same place, same object. The panel's own scroll bubbles into this
+      // capture listener, and a fresh object would re-run the effects below.
+      setPosition((prev) => (prev && prev.top === next.top && prev.left === next.left ? prev : next));
     };
     measure();
     window.addEventListener('resize', measure);
@@ -116,16 +120,21 @@ export function PopoverContent({
    * the rest of the page rather than into the panel. Move focus in on open and
    * put it back on the trigger on close, or the panel's checkboxes are reachable
    * only by tabbing the whole document.
+   *
+   * Keyed to whether the panel is positioned, not to the position object: this
+   * runs once per open. Re-running it mid-scroll would focus the first row
+   * again and jerk a scrolled panel back to the top.
    */
+  const isPositioned = position !== null;
   useEffect(() => {
-    if (!open || !position) return;
+    if (!open || !isPositioned) return;
     const trigger = triggerRef.current as HTMLElement | null;
     const first = panelRef.current?.querySelector<HTMLElement>(
       'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
     );
     first?.focus();
     return () => trigger?.focus();
-  }, [open, position, triggerRef]);
+  }, [open, isPositioned, triggerRef]);
 
   useEffect(() => {
     if (!open) return;
@@ -167,45 +176,36 @@ export function PopoverContent({
 }
 
 /**
- * A selected option's own name is the better label — "Club Reserved" says more
- * than "Zones (1)". Only the mobile row can hold it: there chips are `shrink-0`
- * on a scrolling row, while desktop sizes them to share the row's width —
- * `flex-1` equally, or `grow` once the compare chip or "Find my seats" has taken
- * its space. Both truncate "Club Reserved", and "Club Reser…" says less than the
- * count beside the filter's own name. So desktop counts.
- *
- * The sizing class is the signal; nothing here measures text.
+ * Every chip reads the same way: its own name, plus how many of its options are
+ * on. A single selection could show its own name instead — the row scrolls, so
+ * "Club Reserved" would fit — but then one chip in the row would describe a
+ * value while the rest describe a quantity, and the buyer has to re-read the
+ * row to tell which is which.
  */
-export function resolveChipLabel(
-  label: string,
-  selectedLabels: string[],
-  sizing: string | undefined,
-): string {
-  if (selectedLabels.length === 0) return label;
-  if (selectedLabels.length === 1 && sizing === 'shrink-0') return selectedLabels[0];
-  return `${label} (${selectedLabels.length})`;
+export function resolveChipLabel(label: string, selectedCount: number): string {
+  return selectedCount === 0 ? label : `${label} (${selectedCount})`;
 }
 
 /**
  * The chip the filter row actually uses. Owns its open state and the label
- * rule: nothing selected reads as the filter's name, one selection reads as
- * that option, more reads as a count. The caller passes the labels of what's
- * selected, so this never has to look options up.
+ * rule above. The caller passes the count of what's selected, so this never has
+ * to look options up.
  */
 export function FilterDropdown({
   label,
-  selectedLabels,
+  selectedCount,
   sizing,
   children,
 }: {
   label: string;
-  selectedLabels: string[];
+  /** How many of this dropdown's own options are on. */
+  selectedCount: number;
   sizing?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const isActive = selectedLabels.length > 0;
-  const chipLabel = resolveChipLabel(label, selectedLabels, sizing);
+  const isActive = selectedCount > 0;
+  const chipLabel = resolveChipLabel(label, selectedCount);
 
   const handleOpenChange = useCallback((next: boolean) => setOpen(next), []);
 
@@ -214,13 +214,13 @@ export function FilterDropdown({
       <PopoverTrigger>
         <button
           type="button"
-          className={`flex min-h-8 min-w-0 cursor-pointer items-center justify-center gap-1 rounded border px-3 py-1 text-small font-normal transition-colors ${
+          className={`flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1 rounded border px-3 py-1 text-small font-normal transition-colors ${
             isActive
               ? 'border-[#086E88] bg-[#DAFAFB] text-[#086E88]'
               : 'border-line bg-white text-ink hover:bg-surface-50'
           } ${sizing ?? ''}`}
         >
-          <span className="truncate">{chipLabel}</span>
+          <span className="whitespace-nowrap">{chipLabel}</span>
           <SelectChevron />
         </button>
       </PopoverTrigger>
