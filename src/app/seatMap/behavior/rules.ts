@@ -1,6 +1,7 @@
 import { parseSeatFeatureId } from '../model/ids';
-import type { HoverState, LayoutMode, Listing, SelectionState } from '../model/types';
+import type { HoverState, LayoutMode, Listing, Perk, SelectionState } from '../model/types';
 import { EMPTY_HOVER, EMPTY_SELECTION } from '../model/types';
+import { getZone } from '../model/zones';
 
 export function buildSectionSelection(sectionId: string): SelectionState {
   return {
@@ -112,4 +113,32 @@ export function resolvePoleHover(
     rowId: listing.rowId ?? null,
     source: 'pole',
   };
+}
+
+export interface ListingFilters {
+  quantity: number;
+  perks: Set<Perk>;
+  zones: Set<string>;
+}
+
+/**
+ * The one definition of "available to this buyer". Perks are AND — checking
+ * Aisle and Food & Drink asks for a listing that is both, which is what a
+ * feature checklist means. Zones are OR, because a section belongs to exactly
+ * one zone and AND would always return nothing. An empty set constrains
+ * nothing; a section with no zone at all survives until some zone is picked.
+ */
+export function matchesListingFilters(listing: Listing, filters: ListingFilters): boolean {
+  if (listing.quantityAvailable < filters.quantity) return false;
+
+  for (const perk of filters.perks) {
+    if (!listing.perks.includes(perk)) return false;
+  }
+
+  if (filters.zones.size > 0) {
+    const zone = getZone(listing.sectionId);
+    if (!zone || !filters.zones.has(zone.id)) return false;
+  }
+
+  return true;
 }
