@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import type { Perk, SortBy } from '../../seatMap/model/types';
-import { PerkFilterList } from './FilterLists';
+import { PerkFilterList, ZoneFilterList } from './FilterLists';
+import type { Zone } from '../../seatMap/model/zones';
 
 type SheetPhase = 'closed' | 'entering' | 'open' | 'exiting';
 
@@ -16,6 +17,19 @@ interface FilterSheetProps {
   availablePerks: Perk[];
   perkFilter: Set<Perk>;
   onTogglePerk: (perk: Perk) => void;
+  availableZones: Zone[];
+  zoneFilter: Set<string>;
+  onToggleZone: (zoneId: string) => void;
+  /** Clears perks, zones and quantity together — the sheet's Reset. */
+  onClearFilters: () => void;
+  /** Live count on the CTA, so a buyer can see when they've narrowed too far. */
+  resultCount: number;
+  /**
+   * `zones` is the dedicated Zones sheet the Zones chip opens on mobile; `all`
+   * is All Filters. One component rather than two, because the phase machine,
+   * the backdrop and the CTA bar are the whole of the chrome either way.
+   */
+  mode?: 'all' | 'zones';
 }
 
 const DEFAULT_SORT: SortBy = 'price';
@@ -67,6 +81,12 @@ export function FilterSheet({
   availablePerks,
   perkFilter,
   onTogglePerk,
+  availableZones,
+  zoneFilter,
+  onToggleZone,
+  onClearFilters,
+  resultCount,
+  mode = 'all',
 }: FilterSheetProps) {
   const [phase, setPhase] = useState<SheetPhase>('closed');
 
@@ -103,8 +123,10 @@ export function FilterSheet({
 
   const handleReset = () => {
     onSortByChange(DEFAULT_SORT);
-    onQuantityFilterChange(DEFAULT_QUANTITY);
+    onClearFilters();
   };
+
+  const title = mode === 'zones' ? 'Zones' : 'All Filters';
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end">
@@ -118,13 +140,19 @@ export function FilterSheet({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="All Filters"
+        aria-label={title}
         className={`compare-sheet--${phase} relative flex max-h-[85vh] w-full min-h-0 flex-col overflow-hidden rounded-t-lg bg-white`}
         onAnimationEnd={handleAnimationEnd}
       >
         {/* Header — 56px, Title SM, bare close glyph */}
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-line-thin px-3">
-          <h2 className="text-[18px] font-bold leading-[22.5px] text-ink">All Filters</h2>
+          <h2
+            className={`text-[18px] font-bold leading-[22.5px] text-ink ${
+              mode === 'zones' ? 'flex-1 text-center' : ''
+            }`}
+          >
+            {title}
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -136,6 +164,10 @@ export function FilterSheet({
         </div>
 
         <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 py-4">
+          {mode === 'zones' ? (
+            <ZoneFilterList zones={availableZones} selected={zoneFilter} onToggle={onToggleZone} />
+          ) : (
+            <>
           <section className="flex flex-col gap-3">
             <SectionTitle>Sort by</SectionTitle>
             <div
@@ -182,7 +214,7 @@ export function FilterSheet({
             </div>
           </section>
 
-          {/* Price and perks are visual only — the prototype has no data behind them. */}
+          {/* Price is visual only — the prototype has no data behind it. */}
           <section className="flex flex-col gap-3">
             <SectionTitle>Price per ticket</SectionTitle>
             <div className="flex items-center gap-2">
@@ -202,8 +234,13 @@ export function FilterSheet({
             <SectionTitle>Premium Perks</SectionTitle>
             <PerkFilterList perks={availablePerks} selected={perkFilter} onToggle={onTogglePerk} />
           </section>
+              <section className="flex flex-col gap-3">
+                <SectionTitle>Zones</SectionTitle>
+                <ZoneFilterList zones={availableZones} selected={zoneFilter} onToggle={onToggleZone} />
+              </section>
+            </>
+          )}
         </div>
-
         {/* CTA bar — 56px, Reset on gray/100, primary on ui/primary/main */}
         <div className="flex h-14 shrink-0 items-center gap-2 border-t border-line-thin px-3">
           <button
@@ -218,7 +255,7 @@ export function FilterSheet({
             onClick={onClose}
             className="h-10 flex-1 cursor-pointer rounded-[4px] bg-[#CE3197] text-body font-medium text-white transition-colors hover:bg-[#B72A86] active:bg-[#A02475]"
           >
-            View Results
+            View {resultCount} {resultCount === 1 ? 'Result' : 'Results'}
           </button>
         </div>
       </div>

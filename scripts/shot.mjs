@@ -72,7 +72,13 @@ for (const selector of (process.env.CLICK ?? '').split('|').filter(Boolean)) {
     expression: `(() => {
       const raw = ${JSON.stringify(selector)};
       const m = raw.match(/^(.*)#(\\d+)$/);
-      const el = m ? document.querySelectorAll(m[1])[Number(m[2])] : document.querySelector(raw);
+      let el;
+      if (raw.startsWith('text:')) {
+        const want = raw.slice(5);
+        el = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === want);
+      } else {
+        el = m ? document.querySelectorAll(m[1])[Number(m[2])] : document.querySelector(raw);
+      }
       if (!el) return 'MISSING';
       el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       el.click();
@@ -85,6 +91,18 @@ for (const selector of (process.env.CLICK ?? '').split('|').filter(Boolean)) {
     process.exit(1);
   }
   await new Promise((r) => setTimeout(r, 900));
+}
+
+if (process.env.SCROLL) {
+  await send('Runtime.evaluate', {
+    expression: `(() => {
+      const el = document.querySelector(${JSON.stringify(process.env.SCROLL)});
+      if (el) el.scrollTop = el.scrollHeight;
+      return 'OK';
+    })()`,
+    returnByValue: true,
+  }, sessionId);
+  await new Promise((r) => setTimeout(r, 600));
 }
 
 const shot = await send('Page.captureScreenshot', { format: 'png' }, sessionId);

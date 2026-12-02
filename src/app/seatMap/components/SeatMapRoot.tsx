@@ -659,6 +659,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
       )}
 
       {isMobile && (
+        <>
         <FilterSheet
           isOpen={isFilterSheetOpen}
           sortBy={sortBy}
@@ -669,7 +670,30 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
           availablePerks={viewState.availablePerks}
           perkFilter={viewState.perkFilter}
           onTogglePerk={viewState.togglePerk}
+          availableZones={viewState.availableZones}
+          zoneFilter={viewState.zoneFilter}
+          onToggleZone={viewState.toggleZone}
+          onClearFilters={viewState.clearFilters}
+          resultCount={viewState.listings.length}
         />
+        <FilterSheet
+          mode="zones"
+          isOpen={isZoneSheetOpen}
+          sortBy={sortBy}
+          onSortByChange={setSortBy}
+          quantityFilter={viewState.quantityFilter}
+          onQuantityFilterChange={viewState.setQuantityFilter}
+          onClose={() => setIsZoneSheetOpen(false)}
+          availablePerks={viewState.availablePerks}
+          perkFilter={viewState.perkFilter}
+          onTogglePerk={viewState.togglePerk}
+          availableZones={viewState.availableZones}
+          zoneFilter={viewState.zoneFilter}
+          onToggleZone={viewState.toggleZone}
+          onClearFilters={viewState.clearFilters}
+          resultCount={viewState.listings.length}
+        />
+        </>
       )}
 
       <ComparisonView
