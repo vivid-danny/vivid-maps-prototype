@@ -129,7 +129,7 @@ export function FilterChips({
   const qty = quantityFilter ?? 2;
   const isMobile = variant === 'mobile';
   const selectedZoneLabels = availableZones.filter((zone) => zoneFilter.has(zone.id));
-  const showCompare = comparisonModel === 'a' && comparedCount > 0 && !!onOpenComparison;
+  const showCompare = (comparisonModel === 'a' || comparisonModel === 'c') && comparedCount > 0 && !!onOpenComparison;
   const showDecisionTrigger = comparisonModel === 'b' && !!onToggleDecisionPanel;
   // Every chip starts at its content width; desktop shares only the surplus, so a
   // row with room still reads as a filled row and a row without one overflows
@@ -148,8 +148,16 @@ export function FilterChips({
       title="Open comparison"
       className={`${SELECT_CHIP} shrink-0 cursor-pointer gap-1.5 transition-colors hover:bg-surface-50`}
     >
-      <Columns3 className="h-3.5 w-3.5" />
-      {comparedCount}
+      {comparisonModel === 'c' ? (
+        // Model C names the chip like every other chip in the row; model A keeps
+        // its glyph and bare count.
+        <span className="whitespace-nowrap">{resolveChipLabel('Compare', comparedCount)}</span>
+      ) : (
+        <>
+          <Columns3 className="h-3.5 w-3.5" />
+          {comparedCount}
+        </>
+      )}
     </button>
   ) : null;
 

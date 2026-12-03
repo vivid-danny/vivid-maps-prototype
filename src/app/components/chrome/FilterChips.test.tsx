@@ -1,0 +1,40 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { FilterChips } from './FilterChips';
+
+function props(overrides: Partial<Parameters<typeof FilterChips>[0]> = {}) {
+  return { onOpenComparison: vi.fn(), ...overrides };
+}
+
+describe('FilterChips compare chip', () => {
+  it('shows no compare chip before anything is saved', () => {
+    expect(renderToStaticMarkup(<FilterChips {...props({ comparisonModel: 'c', comparedCount: 0 })} />))
+      .not.toContain('Compare');
+  });
+
+  it('names the chip with its count under model C', () => {
+    expect(renderToStaticMarkup(<FilterChips {...props({ comparisonModel: 'c', comparedCount: 2 })} />))
+      .toContain('Compare (2)');
+  });
+
+  it('names the chip under model C on mobile too', () => {
+    expect(
+      renderToStaticMarkup(
+        <FilterChips {...props({ comparisonModel: 'c', comparedCount: 2, variant: 'mobile' })} />,
+      ),
+    ).toContain('Compare (2)');
+  });
+
+  it('keeps model A on a bare count', () => {
+    const html = renderToStaticMarkup(<FilterChips {...props({ comparisonModel: 'a', comparedCount: 2 })} />);
+    expect(html).not.toContain('Compare (2)');
+    expect(html).toContain('aria-label="Compare 2 listings"');
+  });
+
+  it('shows no compare chip under model B or off', () => {
+    for (const model of ['b', 'off'] as const) {
+      expect(renderToStaticMarkup(<FilterChips {...props({ comparisonModel: model, comparedCount: 2 })} />))
+        .not.toContain('Compare (2)');
+    }
+  });
+});
