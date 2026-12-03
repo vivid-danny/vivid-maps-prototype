@@ -180,6 +180,16 @@
   animation: compareModalOut var(--detail-slide-duration) var(--detail-slide-easing-out) forwards;
 }
 
+/* Save snackbar: a short rise-and-fade on the page-level ease-out. The pill is
+   remounted per save (keyed), so a repeat message replays it. */
+@keyframes saveSnackbarIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.save-snackbar {
+  animation: saveSnackbarIn 200ms ease-out both;
+}
+
 .compare-backdrop--entering {
   animation: compareBackdropIn 200ms ease-out forwards;
 }
