@@ -104,6 +104,10 @@ export function DetailSheet({
   // sheet while it opens, closes or is dragged away. `peekY` is read through the ref so
   // a viewport change is picked up without rebuilding the transform.
   const stickyBarY = useTransform(y, (v) => -Math.min(v, latest.current.peekY));
+
+  // How much of the sheet currently sits below the fold. The scrolling body carries it
+  // as bottom padding so its last section can still reach the visible window at peek.
+  const hiddenBelowFold = useTransform(y, (v) => Math.max(0, Math.min(v, latest.current.peekY)));
   const isClosing = useRef(false);
 
   // Open: slide up from below to peek. Strict Mode cleanup stops it; a rerun restarts it.
@@ -187,37 +191,47 @@ export function DetailSheet({
           onClose={close}
         />
       </div>
-      {/* At peek the lower part of this box is off-screen, so scrolling waits for expanded. */}
-      <div
-        className={`scroll-gutter min-h-0 flex-1 ${snap === 'expanded' ? 'overflow-y-auto' : 'overflow-y-hidden'}`}
+      {/* The sheet is a fixed-height box translated down, so at peek its lower part
+          sits below the viewport. Scrolling still has to work there — the body is
+          padded by however much of the box is currently off-screen, so the last
+          section can always travel up into view. The header and the sticky bar are
+          outside this element, which is what keeps them pinned. */}
+      <motion.div
+        className="scroll-gutter min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        style={{ paddingBottom: hiddenBelowFold }}
       >
         <img
           src={listing.seatViewUrl}
           alt={`View from section ${listing.sectionLabel}`}
           className="aspect-[16/9] w-full object-cover"
         />
-        {/* The header row already names section, row and seats; this block is price only. */}
-        <div className="flex items-start justify-between gap-3 px-4 pb-2 pt-4">
-          <div className="min-w-0 flex-1">
-            {onSeeAllInSection && (
-              <button
-                type="button"
-                onClick={onSeeAllInSection}
-                className="cursor-pointer text-left text-small font-normal text-[#CE3197] hover:underline"
-              >
-                See all tickets in this section
-              </button>
-            )}
-          </div>
-          <div className="flex shrink-0 flex-col items-end text-right">
-            <DealScorePill score={listing.dealScore} />
-            <p className="text-caption font-normal text-ink-secondary">Fees Incl.</p>
+        {/* The header row already names section, row and seats, so this block is price
+            only — price leading on the left, deal score answering on the right, as the
+            design has it. The see-all link gets its own line rather than competing with
+            the price for the left column. */}
+        <div className="flex items-start justify-between gap-3 px-4 pt-4">
+          <div className="min-w-0">
             <p className="text-[20px] font-bold leading-[25px] text-ink">
               {formatPrice(listing.price)}
               <span className="text-caption font-normal text-ink-muted"> ea</span>
             </p>
+            <p className="text-caption font-normal text-ink-secondary">Fees Incl.</p>
+          </div>
+          <div className="shrink-0">
+            <DealScorePill score={listing.dealScore} />
           </div>
         </div>
+        {onSeeAllInSection && (
+          <div className="px-4 pb-2 pt-2">
+            <button
+              type="button"
+              onClick={onSeeAllInSection}
+              className="cursor-pointer text-left text-small font-normal text-[#CE3197] hover:underline"
+            >
+              See all tickets in this section
+            </button>
+          </div>
+        )}
         <TicketDetailEventInfo eventInfo={eventInfo} divider />
         <TicketDetailDelivery delivery={listing.delivery} />
         <TicketDetailPerks listing={listing} perks={listing.perks} />
@@ -241,7 +255,7 @@ export function DetailSheet({
             </p>
           </DetailSection>
         )}
-      </div>
+      </motion.div>
       <motion.div className="relative z-10 shrink-0" style={{ y: stickyBarY }}>
         <DetailStickyBar
           isSaved={isSaved}
