@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import type { Map as MaplibreMap } from 'maplibre-gl';
 import { RotateCcw } from 'lucide-react';
 import { ListingsPanel } from '../../components/ListingsPanel';
@@ -15,6 +16,7 @@ import { ListingsDrawer } from '../modelD/ListingsDrawer';
 import { CardRail } from '../modelD/CardRail';
 import { ExpandingCard } from '../modelD/ExpandingCard';
 import { useListingsDrawer } from '../modelD/useListingsDrawer';
+import { sheetTop } from '../modelD/sheetTop';
 import { railListings } from '../modelD/railListings';
 import { createDefaultSeatMapConfig } from '../config/defaults';
 import { getDealColor, getZoneColor, THEMES } from '../config/themes';
@@ -116,6 +118,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
   }, []);
 
   const layoutMode = useLayoutMode();
+  const prefersReducedMotion = useReducedMotion();
   const isMobile = layoutMode === 'mobile';
 
   // The sheet is mobile-only; resizing to desktop would otherwise leave it
@@ -379,6 +382,12 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
    * question on the filter callbacks. `EMPTY_SELECTION` (a tap on empty canvas)
    * is a deselect, not a focus, so it leaves the detent alone.
    */
+  // The drawer's top is the bottom edge of the visible map, so the two share one
+  // source of truth. Non-D mobile keeps the fixed band below the map.
+  const mobileMapHeight = isModelD
+    ? sheetTop(drawer.detent, MOBILE_MAP_HEIGHT, drawer.expandedListingId !== null)
+    : MOBILE_MAP_HEIGHT;
+
   // Freeze what the rail shows at the moment the drawer reaches `cards`. Keyed on
   // the detent alone: re-running on selection would reintroduce the narrowing
   // this exists to prevent.
@@ -608,20 +617,65 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
             </div>
           )}
 
+          {/* Model D, mobile: the filter row lives here — under the event header
+              and above the map — rather than inside the drawer. Carried in the
+              drawer it slid off the bottom of the screen at the `cards` detent,
+              so collapsing the list to look at the map cost the buyer their
+              filters. Every other model keeps its chips in the listings region,
+              where they already never scroll away. */}
+          {isMobile && isModelD && (
+            <div className="shrink-0 border-b border-line-thin bg-white px-3 pb-3 pt-1">
+                <FilterChips
+                  variant="mobile"
+                  quantityFilter={viewState.quantityFilter}
+                  onQuantityFilterChange={setQuantityFilter}
+                  onOpenFilters={() => setIsFilterSheetOpen(true)}
+                  isFiltersOpen={isFilterSheetOpen}
+                  comparedCount={comparison.comparedCount}
+                  onOpenComparison={comparison.openComparison}
+                  comparisonModel={comparisonModel}
+                  isDecisionPanelOpen={decision.isPanelOpen}
+                  onToggleDecisionPanel={decision.togglePanel}
+                  isDecisionActive={decision.hasActiveQuestion}
+                  decisionMatchCount={viewState.listings.length}
+                  availablePerks={viewState.availablePerks}
+                  perkFilter={viewState.perkFilter}
+                  onTogglePerk={togglePerk}
+                  availableZones={viewState.availableZones}
+                  zoneFilter={viewState.zoneFilter}
+                  onToggleZone={toggleZone}
+                  maxPrice={viewState.maxPrice}
+                  onMaxPriceChange={setMaxPrice}
+                  minDealScore={viewState.minDealScore}
+                  onMinDealScoreChange={setMinDealScore}
+                  priceFilterCount={viewState.priceFilterCount}
+                  onOpenZones={() => setIsZoneSheetOpen(true)}
+                />
+            </div>
+          )}
+
           {/* Map area.
               Model D's drawer floats over the map rather than sitting below it,
               so the map takes the whole remaining area and the drawer's detent
               decides how much of it stays uncovered. Every other model keeps the
               fixed 35dvh band with the listings region beneath it. */}
-          <div
+          <motion.div
             className={`flex items-center justify-center ${
-              !isMobile
-                ? 'flex-1 min-w-0 h-full'
-                : isModelD
-                  ? 'flex-1 min-h-0 w-full'
-                  : 'shrink-0'
+              !isMobile ? 'flex-1 min-w-0 h-full' : 'shrink-0 w-full'
             }`}
-            style={isMobile && !isModelD ? { height: MOBILE_MAP_HEIGHT } : undefined}
+            // Model D's container tracks the drawer rather than filling the page
+            // behind it: the drawer's top *is* the bottom of what the buyer can
+            // see, so making that the container's height keeps the venue centred
+            // in the visible area instead of behind the sheet. `onSettled` calls
+            // `map.resize()` once the drag lands, which preserves the centre
+            // point across the new size.
+            style={isMobile ? { height: mobileMapHeight } : undefined}
+            animate={isMobile && isModelD ? { height: mobileMapHeight } : undefined}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { type: 'tween', duration: 0.26, ease: [0.4, 0, 0.2, 1] }
+            }
           >
             <div className="relative w-full h-full">
               <Suspense fallback={mapFallback}>
@@ -709,7 +763,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                 </button>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Mobile: filters + listings panel.
               Model D replaces the fixed split with a draggable drawer; every
@@ -771,34 +825,6 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
               drawer={drawer}
               mapHeight={MOBILE_MAP_HEIGHT}
               onSettled={() => mapInstanceRef.current?.resize()}
-              filterChips={
-                    <FilterChips
-                      variant="mobile"
-                      quantityFilter={viewState.quantityFilter}
-                      onQuantityFilterChange={setQuantityFilter}
-                      onOpenFilters={() => setIsFilterSheetOpen(true)}
-                      isFiltersOpen={isFilterSheetOpen}
-                      comparedCount={comparison.comparedCount}
-                      onOpenComparison={comparison.openComparison}
-                      comparisonModel={comparisonModel}
-                      isDecisionPanelOpen={decision.isPanelOpen}
-                      onToggleDecisionPanel={decision.togglePanel}
-                      isDecisionActive={decision.hasActiveQuestion}
-                      decisionMatchCount={viewState.listings.length}
-                      availablePerks={viewState.availablePerks}
-                      perkFilter={viewState.perkFilter}
-                      onTogglePerk={togglePerk}
-                      availableZones={viewState.availableZones}
-                      zoneFilter={viewState.zoneFilter}
-                      onToggleZone={toggleZone}
-                      maxPrice={viewState.maxPrice}
-                      onMaxPriceChange={setMaxPrice}
-                      minDealScore={viewState.minDealScore}
-                      onMinDealScoreChange={setMinDealScore}
-                      priceFilterCount={viewState.priceFilterCount}
-                      onOpenZones={() => setIsZoneSheetOpen(true)}
-                    />
-              }
               listingsPanel={
                     <ListingsPanel
                       className="w-full h-full bg-white"

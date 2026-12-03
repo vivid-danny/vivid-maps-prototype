@@ -188,7 +188,9 @@ Important MapLibre files:
   and pins are model A's, unchanged — drift there would contaminate the comparison.
   What differs:
   - The Compare chip is **always in the filter row**, at zero too, and opens an empty state.
-    `showsCompareChip` in `behavior/comparison.ts` holds that rule for all models.
+    `showsCompareChip` in `behavior/comparison.ts` holds that rule for all models. On mobile it
+    sits second, right after All Filters — it opens something rather than narrowing something,
+    so it keeps company with the other control that opens rather than trailing the filters.
   - Comparison is a **table** with a pinned left label column and horizontally scrolling
     listing columns: a centered modal on desktop (`CompareTableModal`), a 92dvh sheet on
     mobile (`CompareTableSheet`), both wrapping one `CompareTableSurface`. Columns keep
@@ -199,10 +201,34 @@ Important MapLibre files:
     shut model D's surface in the frame the chip opened it. Default `true` keeps model A's
     behaviour. The rule is `closesComparisonWhenEmpty`.
   - Mobile replaces the fixed map/list split with a **draggable drawer** resting at three
-    detents — `full`, `default`, `cards` (`detents.ts`). Drag is one detent per gesture and
-    starts from the handle only; a vertical gesture elsewhere scrolls the list. The map takes
-    the whole area under model D and the drawer floats over it, resizing once per settle
-    rather than per frame.
+    detents — `full`, `default`, `cards` (`detents.ts`). The map takes the whole area under
+    model D and the drawer floats over it, resizing once per settle rather than per frame.
+  - **`drag` sits on the sheet, not on the handle**, with `dragListener={false}` and
+    `useDragControls` so only the handle can *start* a gesture — a vertical gesture on the
+    list still scrolls it. Putting `drag` on the handle translates the handle alone, tearing a
+    transparent gap open onto the map above the list and leaving the sheet to catch up on
+    release. `dragSnapToOrigin` clears the residual `y` each gesture; the detent is carried by
+    `top`, and without the snap the sheet walks off its detents a few pixels at a time.
+    `sheetTop.ts` derives the drawer's geometry — `HANDLE_HEIGHT` is sized for a thumb, since
+    the handle is the only place a drag can begin.
+  - **The mobile filter row sits above the map**, under the event header, not inside the
+    drawer. Carried in the drawer it slid off the bottom of the screen at the `cards` detent,
+    so collapsing the list to look at the map cost the buyer their filters. Every other model
+    keeps its chips in the listings region, where they already never scroll away.
+  - At the `cards` detent the drawer shows **no chrome at all** — no handle, no white panel —
+    so the cards read as floating over the map rather than as a list peeking out of a sheet.
+    Dragging back up starts from a vertical gesture on the carousel: `ListingsDrawer` claims
+    the gesture only once it has moved 10px and is more vertical than horizontal, so a
+    sideways swipe still belongs to the carousel.
+  - A rail card is `RailCard`, **not** `ListingCard`. The list row is an 80px band with the
+    seat view in a 100px lane, built to stack; a card alone over the map follows the
+    reference's compact-card pattern instead — seat view full width across the top, perk
+    badges over its lower edge, then a two-column info row with the zone accent closing its
+    left edge. `sheetTop.ts` carries the geometry (`RAIL_CARD_HEIGHT`, `RAIL_BOTTOM_GAP`);
+    the carousel keeps real space beneath it rather than running to the screen edge.
+  - **The mobile map container tracks the drawer.** Its height is the drawer's own
+    `sheetTop`, so the venue stays centred in what the buyer can actually see instead of
+    behind the sheet; `map.resize()` runs once on settle, which preserves the centre point.
   - At the `cards` detent the list becomes a horizontal snap rail (`CardRail`, virtualized).
     **Tapping a price pin drops to `cards`** with that card centered: `SeatMapRoot` wraps the
     map's `onSelect` (`handleMapSelect`) rather than watching selection in an effect, since an

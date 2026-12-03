@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { sheetTop } from './sheetTop';
+import {
+  HANDLE_HEIGHT,
+  RAIL_BOTTOM_GAP,
+  RAIL_CARD_HEIGHT,
+  RAIL_STRIP_HEIGHT,
+  sheetTop,
+} from './sheetTop';
 
 const MAP_HEIGHT = '35dvh';
 
@@ -13,7 +19,25 @@ describe('sheetTop', () => {
   });
 
   it('leaves only the rail showing at the cards detent', () => {
-    expect(sheetTop('cards', MAP_HEIGHT, false)).toBe('calc(100% - 140px)');
+    expect(sheetTop('cards', MAP_HEIGHT, false)).toBe('calc(100% - 220px)');
+  });
+
+  /**
+   * The card detent shows no sheet chrome at all — no handle, no white panel —
+   * so the strip is one compact card plus the gap that lifts it off the bottom
+   * edge of the screen. Deriving it keeps the number honest if either changes.
+   */
+  it('sizes the rail strip from one compact card and its bottom gap', () => {
+    expect(RAIL_STRIP_HEIGHT).toBe(RAIL_CARD_HEIGHT + RAIL_BOTTOM_GAP);
+  });
+
+  it('leaves the carousel real space below it, not a flush edge', () => {
+    expect(RAIL_BOTTOM_GAP).toBeGreaterThanOrEqual(20);
+  });
+
+  /** The handle is the only place a drag can start, so it has to be thumb-sized. */
+  it('gives the handle a thumb-sized hit area', () => {
+    expect(HANDLE_HEIGHT).toBeGreaterThanOrEqual(32);
   });
 
   /**

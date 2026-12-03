@@ -299,7 +299,14 @@ This document is organized by interaction area. Each area contains a brief summa
 | 16.17 | Drag the drawer up while a card is expanded | The card collapses first; the drawer never lands on the default split with a card still expanded. | MWeb |
 | 16.18 | Tap a row in the vertical list (not the rail) | The full-screen ticket detail page opens, as in model A, with the floating Compare chip. | MWeb |
 | 16.19 | Apply filters until nothing matches, at the card rail detent | The rail shows "No tickets match these filters." with a Clear filters button — never a blank strip. | MWeb |
-| 16.20 | Reach the filter chips at each of the three detents | The chip row is reachable at all three; collapsing the drawer never costs the buyer their filters. | MWeb |
+| 16.20 | Reach the filter chips at each of the three detents, and with a card expanded | The chip row sits under the event header above the map and does not move: same position at all three detents and while a card is expanded. | MWeb |
+| 16.23 | Drag the handle slowly and hold mid-gesture | The whole sheet follows the finger. No transparent gap opens between the handle and the list. | MWeb |
+| 16.24 | Cycle through all three detents several times | The sheet returns to the same position for each detent every time; it does not drift a few pixels per drag. | MWeb |
+| 16.25 | Look at the drawer at the card detent | No handle and no white sheet are visible — the cards float over the map, inset from the edges, with space beneath the carousel. | MWeb |
+| 16.26 | Compare a rail card against a row in the vertical list | They are different objects: the rail card runs its seat view full width across the top with perk badges over it; the list row keeps the seat view in a 100px lane on the left. | MWeb |
+| 16.27 | At the card detent, drag upward from the carousel | The drawer rises to the default split. A sideways swipe instead scrolls the carousel and leaves the detent alone. | MWeb |
+| 16.28 | Change detents and watch the map | The map container resizes with the drawer and the venue stays centred in the visible area, rather than sitting behind the sheet. | MWeb |
+| 16.29 | Read the mobile chip row left to right | All Filters, then Compare, then Price, Tickets, Zones. | MWeb |
 | 16.21 | Load `/model-a` and `/model-b` after using model D | Model A still shows its right-hand tray panel and hides its chip at zero; model B still shows its question panel. Neither grows a drag handle or a card rail. | All |
 | 16.22 | Enable reduced motion, then change detents | The drawer snaps between detents without a tween. | MWeb |
 

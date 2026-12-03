@@ -238,6 +238,11 @@ export function FilterChips({
         </button>
       )}
 
+      {/* Mobile puts Compare second, right after All Filters: it is an entry
+          point rather than a filter, so it sits with the other control that
+          opens something instead of trailing the filters that narrow. */}
+      {isMobile && compareChip}
+
       {!isMobile && compareChip}
 
       {decisionTrigger}
@@ -326,7 +331,6 @@ export function FilterChips({
         </FilterDropdown>
       ) : null}
 
-      {isMobile && compareChip}
     </>
   );
 

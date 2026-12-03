@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { Listing } from '../model/types';
-import { ListingCard } from '../../components/ListingCard';
+import { RailCard } from './RailCard';
+import { RAIL_BOTTOM_GAP, RAIL_CARD_HEIGHT } from './sheetTop';
 
 export interface CardRailProps {
   listings: Listing[];
@@ -18,11 +19,10 @@ export interface CardRailProps {
 }
 
 /** Card width as a fraction of the viewport, leaving the next card peeking. */
-const CARD_VW = 0.88;
-const GAP = 8;
-
-/** `ListingCard` wants a hover callback; the rail is mobile-only, where hover is off. */
-const NOOP = () => {};
+const CARD_VW = 0.84;
+const GAP = 12;
+/** Inset of the first card from the viewport edge. */
+const EDGE = 12;
 
 /**
  * The collapsed state of model D's mobile drawer: a horizontal, snapping rail of
@@ -110,12 +110,12 @@ export function CardRail({
     <div
       ref={scrollRef}
       onScroll={handleScroll}
-      className="w-full overflow-x-auto overflow-y-hidden pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      style={{ scrollSnapType: 'x mandatory' }}
+      className="w-full overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      style={{ scrollSnapType: 'x mandatory', paddingBottom: RAIL_BOTTOM_GAP }}
     >
       <div
         className="relative"
-        style={{ width: virtualizer.getTotalSize(), height: 80 }}
+        style={{ width: virtualizer.getTotalSize() + EDGE * 2, height: RAIL_CARD_HEIGHT }}
       >
         {virtualizer.getVirtualItems().map((item) => {
           const listing = listings[item.index]!;
@@ -125,21 +125,16 @@ export function CardRail({
               className="absolute left-0 top-0"
               style={{
                 width: cardWidth,
-                transform: `translateX(${item.start}px)`,
-                scrollSnapAlign: 'start',
+                transform: `translateX(${item.start + EDGE}px)`,
+                scrollSnapAlign: 'center',
               }}
             >
-              <div className="rounded-sm bg-white shadow-[0_1px_3px_rgba(4,9,44,0.08),0_1px_2px_-1px_rgba(4,9,44,0.1)]">
-                <ListingCard
-                  listing={listing}
-                  isSelected={listing.listingId === selectedListingId}
-                  isHovered={false}
-                  accentColor={zoneColorBySectionId.get(listing.sectionId) ?? null}
-                  onClick={() => onExpand(listing.listingId)}
-                  onHover={NOOP}
-                  disableHover
-                />
-              </div>
+              <RailCard
+                listing={listing}
+                accentColor={zoneColorBySectionId.get(listing.sectionId) ?? null}
+                isSelected={listing.listingId === selectedListingId}
+                onClick={() => onExpand(listing.listingId)}
+              />
             </div>
           );
         })}
