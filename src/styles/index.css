@@ -151,9 +151,11 @@
   to   { transform: translateX(100%); }
 }
 
-/* Model C's centered compare modal (desktop only; the mobile sheet reuses
-   compareSheet*). A fade with a slight scale — a centered surface has no edge
-   to slide from, so it settles into place instead. */
+/* The centered compare modal shared by models C and D (desktop only; both
+   mobile sheets reuse compareSheet*). A fade with a slight scale — a centered
+   surface has no edge to slide from, so it settles into place instead. The two
+   models arrived at this curve independently and identically; keep it one
+   definition rather than two that can drift. */
 @keyframes compareModalIn {
   from { opacity: 0; transform: scale(0.97); }
   to   { opacity: 1; transform: scale(1); }

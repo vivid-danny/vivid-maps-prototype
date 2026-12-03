@@ -10,6 +10,7 @@ describe('resolveRoute', () => {
     ['/model-a', 'a'],
     ['/model-b', 'b'],
     ['/model-c', 'c'],
+    ['/model-d', 'd'],
     ['/off', 'off'],
   ] as const)('maps %s to comparison model %s', (pathname, model) => {
     expect(resolveRoute(pathname, '')).toEqual({ prototype: 'seatMap', comparisonModel: model });

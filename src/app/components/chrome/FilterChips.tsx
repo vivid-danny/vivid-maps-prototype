@@ -15,6 +15,7 @@ import { PerkFilterList, PriceFilterList, QuantityFilterList, ZoneFilterList } f
 import type { Perk } from '../../seatMap/model/types';
 import type { Zone } from '../../seatMap/model/zones';
 import type { ComparisonModel } from '../../seatMap/decisionTree/types';
+import { showsCompareChip } from '../../seatMap/behavior/comparison';
 
 interface FilterChipsProps {
   className?: string;
@@ -129,10 +130,10 @@ export function FilterChips({
   const qty = quantityFilter ?? 2;
   const isMobile = variant === 'mobile';
   const selectedZoneLabels = availableZones.filter((zone) => zoneFilter.has(zone.id));
-  const showCompare = (comparisonModel === 'a' || comparisonModel === 'c') && comparedCount > 0 && !!onOpenComparison;
+  const showCompare = !!onOpenComparison && showsCompareChip(comparisonModel, comparedCount);
   const showDecisionTrigger = comparisonModel === 'b' && !!onToggleDecisionPanel;
-  /** Model C's compare chip leads the mobile row, second after All Filters. */
-  const compareChipLeads = isMobile && comparisonModel === 'c';
+  /** Models C and D lead the mobile row with compare, second after All Filters. */
+  const compareChipLeads = isMobile && (comparisonModel === 'c' || comparisonModel === 'd');
   // Every chip starts at its content width; desktop shares only the surplus, so a
   // row with room still reads as a filled row and a row without one overflows
   // into the scroller rather than squeezing "$28 - $1,350" or "Club Reserved".
@@ -146,7 +147,11 @@ export function FilterChips({
     <button
       type="button"
       onClick={onOpenComparison}
-      aria-label={`Compare ${comparedCount} ${comparedCount === 1 ? 'listing' : 'listings'}`}
+      aria-label={
+        comparedCount === 0
+          ? 'Compare tickets'
+          : `Compare ${comparedCount} ${comparedCount === 1 ? 'listing' : 'listings'}`
+      }
       title="Open comparison"
       className={`${SELECT_CHIP} shrink-0 cursor-pointer gap-1.5 transition-colors hover:bg-surface-50`}
     >
@@ -154,6 +159,14 @@ export function FilterChips({
         // Model C names the chip like every other chip in the row; model A keeps
         // its glyph and bare count.
         <span className="whitespace-nowrap">{resolveChipLabel('Compare', comparedCount)}</span>
+      ) : comparisonModel === 'd' ? (
+        // Model D's chip is always present, so it names itself and counts its own
+        // selections — the rule every other chip in this row follows — and keeps
+        // the glyph, since at zero the word alone would read as a filter.
+        <>
+          <Columns3 className="h-3.5 w-3.5" />
+          <span className="whitespace-nowrap">{resolveChipLabel('Compare', comparedCount)}</span>
+        </>
       ) : (
         <>
           <Columns3 className="h-3.5 w-3.5" />
@@ -240,9 +253,9 @@ export function FilterChips({
         </button>
       )}
 
-      {/* Model C puts compare second on mobile, right after All Filters — it is the
-          way back into the table, so it sits where a thumb lands rather than at the
-          end of a scrolling row. Model A keeps it last, unchanged. */}
+      {/* Models C and D put compare second on mobile, right after All Filters — it
+          is an entry point rather than a filter, so it sits where a thumb lands
+          rather than at the end of a scrolling row. Model A keeps it last. */}
       {(!isMobile || compareChipLeads) && compareChip}
 
       {decisionTrigger}
