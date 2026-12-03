@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { X } from 'lucide-react';
 import type { LayoutMode } from '../model/types';
 
@@ -32,6 +32,7 @@ export function CompareShell({
   onClose,
   children,
 }: CompareShellProps) {
+  const titleId = useId();
   const isMobile = layoutMode === 'mobile';
   const [phase, setPhase] = useState<ComparePhase>(() => (isOpen ? 'entering' : 'closed'));
 
@@ -68,18 +69,22 @@ export function CompareShell({
 
   const surfaceClass = isMobile
     ? `compare-sheet--${phase} h-[92vh] w-full rounded-t-lg`
-    : `compare-panel--${phase} max-h-[80vh] w-[min(960px,90vw)] rounded-lg`;
+    : `compare-modal--${phase} max-h-[80vh] w-[min(960px,90vw)] rounded-lg`;
 
   return (
     <div className={`fixed inset-0 z-[80] flex ${isMobile ? 'items-end' : 'items-center justify-center'}`}>
       <button
         type="button"
-        aria-label="Close comparison"
+        aria-hidden="true"
+        tabIndex={-1}
         onClick={onClose}
         className={`compare-backdrop--${isExiting ? 'exiting' : 'entering'} absolute inset-0 cursor-default bg-ink/40`}
       />
 
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         className={`relative flex min-h-0 flex-col overflow-hidden bg-white ${surfaceClass}`}
         onAnimationEnd={handleAnimationEnd}
       >
@@ -90,7 +95,7 @@ export function CompareShell({
         )}
 
         <div className="flex shrink-0 items-center justify-between border-b border-line-thin px-4 py-3">
-          <h2 className="min-w-0 text-body font-bold text-ink">Compare ({savedCount})</h2>
+          <h2 id={titleId} className="min-w-0 text-body font-bold text-ink">Compare ({savedCount})</h2>
           <div className="flex items-center gap-2">
             <button
               type="button"

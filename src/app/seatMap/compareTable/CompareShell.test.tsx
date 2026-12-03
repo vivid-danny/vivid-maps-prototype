@@ -21,7 +21,8 @@ describe('CompareShell', () => {
 
   it('is a centered modal on desktop', () => {
     const html = renderToStaticMarkup(<CompareShell {...props({ layoutMode: 'desktop' })} />);
-    expect(html).toContain('compare-panel--');
+    expect(html).toContain('compare-modal--');
+    expect(html).not.toContain('compare-panel--');
     expect(html).not.toContain('compare-sheet--');
   });
 
@@ -29,6 +30,18 @@ describe('CompareShell', () => {
     const html = renderToStaticMarkup(<CompareShell {...props({ layoutMode: 'mobile' })} />);
     expect(html).toContain('compare-sheet--');
     expect(html).not.toContain('compare-panel--');
+    expect(html).not.toContain('compare-modal--');
+  });
+
+  it('is a labelled modal dialog with one close control', () => {
+    const html = renderToStaticMarkup(<CompareShell {...props()} />);
+    expect(html).toContain('role="dialog"');
+    expect(html).toContain('aria-modal="true"');
+    const labelledBy = /aria-labelledby="([^"]+)"/.exec(html)?.[1];
+    expect(labelledBy).toBeTruthy();
+    expect(html).toContain(`id="${labelledBy}"`);
+    expect(html.match(/aria-label="Close comparison"/g)).toHaveLength(1);
+    expect(html).toMatch(/aria-hidden="true" tabindex="-1"/);
   });
 
   it('titles itself with the saved count and offers Clear all', () => {

@@ -129,6 +129,19 @@
   to   { transform: translateX(100%); }
 }
 
+/* Model C's centered compare modal (desktop only; the mobile sheet reuses
+   compareSheet*). A fade with a slight scale — a centered surface has no edge
+   to slide from, so it settles into place instead. */
+@keyframes compareModalIn {
+  from { opacity: 0; transform: scale(0.97); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes compareModalOut {
+  from { opacity: 1; transform: scale(1); }
+  to   { opacity: 0; transform: scale(0.97); }
+}
+
 @keyframes compareBackdropIn {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -154,6 +167,17 @@
 }
 .compare-panel--exiting {
   animation: comparePanelOut var(--detail-slide-duration) var(--detail-slide-easing-out) forwards;
+}
+
+.compare-modal--entering {
+  animation: compareModalIn var(--detail-slide-duration) var(--detail-slide-easing-in) forwards;
+}
+.compare-modal--open {
+  opacity: 1;
+  transform: scale(1);
+}
+.compare-modal--exiting {
+  animation: compareModalOut var(--detail-slide-duration) var(--detail-slide-easing-out) forwards;
 }
 
 .compare-backdrop--entering {
