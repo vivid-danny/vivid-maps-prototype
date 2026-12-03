@@ -15,6 +15,7 @@ import { PerkFilterList, PriceFilterList, QuantityFilterList, ZoneFilterList } f
 import type { Perk } from '../../seatMap/model/types';
 import type { Zone } from '../../seatMap/model/zones';
 import type { ComparisonModel } from '../../seatMap/decisionTree/types';
+import { showsCompareChip } from '../../seatMap/behavior/comparison';
 
 interface FilterChipsProps {
   className?: string;
@@ -129,7 +130,7 @@ export function FilterChips({
   const qty = quantityFilter ?? 2;
   const isMobile = variant === 'mobile';
   const selectedZoneLabels = availableZones.filter((zone) => zoneFilter.has(zone.id));
-  const showCompare = comparisonModel === 'a' && comparedCount > 0 && !!onOpenComparison;
+  const showCompare = !!onOpenComparison && showsCompareChip(comparisonModel, comparedCount);
   const showDecisionTrigger = comparisonModel === 'b' && !!onToggleDecisionPanel;
   // Every chip starts at its content width; desktop shares only the surplus, so a
   // row with room still reads as a filled row and a row without one overflows
@@ -144,12 +145,19 @@ export function FilterChips({
     <button
       type="button"
       onClick={onOpenComparison}
-      aria-label={`Compare ${comparedCount} ${comparedCount === 1 ? 'listing' : 'listings'}`}
+      aria-label={
+        comparedCount === 0
+          ? 'Compare tickets'
+          : `Compare ${comparedCount} ${comparedCount === 1 ? 'listing' : 'listings'}`
+      }
       title="Open comparison"
       className={`${SELECT_CHIP} shrink-0 cursor-pointer gap-1.5 transition-colors hover:bg-surface-50`}
     >
       <Columns3 className="h-3.5 w-3.5" />
-      {comparedCount}
+      {/* Model A's chip only ever exists above zero, so it still reads as a bare
+          count. Model D's is always present, so it names itself and counts its
+          own selections — the rule every other chip in this row follows. */}
+      {comparisonModel === 'd' ? resolveChipLabel('Compare', comparedCount) : comparedCount}
     </button>
   ) : null;
 

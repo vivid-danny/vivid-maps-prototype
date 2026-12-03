@@ -3,6 +3,7 @@ import type { Listing } from '../model/types';
 import {
   getPriceStats,
   MAX_COMPARISON,
+  showsCompareChip,
   reconcileComparison,
   removeFromComparison,
   resolveComparedListings,
@@ -128,5 +129,29 @@ describe('getPriceStats', () => {
   it('rounds a fractional mean to the nearest cent', () => {
     const listings = [createListing('a', 100), createListing('b', 101)];
     expect(getPriceStats(listings)?.average).toBe(101);
+  });
+});
+
+describe('showsCompareChip', () => {
+  it("hides model A's chip until something is in the tray", () => {
+    expect(showsCompareChip('a', 0)).toBe(false);
+    expect(showsCompareChip('a', 1)).toBe(true);
+  });
+
+  /**
+   * One of model D's three bets is that comparison is a destination you can
+   * always get to, not an affordance that appears once you have picked
+   * something — so the chip is there at zero, and opens an empty state.
+   */
+  it("always shows model D's chip — compare is a place you can always go", () => {
+    expect(showsCompareChip('d', 0)).toBe(true);
+    expect(showsCompareChip('d', 3)).toBe(true);
+  });
+
+  it('shows no chip under model B or off', () => {
+    for (const model of ['b', 'off'] as const) {
+      expect(showsCompareChip(model, 0)).toBe(false);
+      expect(showsCompareChip(model, 2)).toBe(false);
+    }
   });
 });
