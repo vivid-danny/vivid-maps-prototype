@@ -11,6 +11,11 @@ import { TicketDetail } from '../../components/ticketDetail/TicketDetail';
 import { ComparisonView } from '../../components/comparison/ComparisonView';
 import { CompareTableModal } from '../compareTable/CompareTableModal';
 import { CompareTableSheet } from '../compareTable/CompareTableSheet';
+import { ListingsDrawer } from '../modelD/ListingsDrawer';
+import { CardRail } from '../modelD/CardRail';
+import { ExpandingCard } from '../modelD/ExpandingCard';
+import { useListingsDrawer } from '../modelD/useListingsDrawer';
+import { railListings } from '../modelD/railListings';
 import { createDefaultSeatMapConfig } from '../config/defaults';
 import { getDealColor, getZoneColor, THEMES } from '../config/themes';
 import { useSeatMapConfig } from '../state/useSeatMapConfig';
@@ -153,6 +158,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
   });
 
   const decision = useDecisionTree(comparisonModel === 'b');
+  const drawer = useListingsDrawer({ enabled: isModelD && isMobile });
 
   const viewState = useSeatMapPrototypeViewState({
     model,
@@ -362,6 +368,39 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
   const { handleToggleCompare, closeComparison } = comparison;
   const { handleSelectFromPanel } = viewState;
 
+  /**
+   * Model D, mobile: tapping a price pin collapses the drawer to the card rail
+   * with that listing centered, instead of raising the full-screen detail page.
+   *
+   * This wraps the map's own callback rather than watching selection in an
+   * effect, because an effect could not tell a pin tap from a row tap in the
+   * list — and those must do different things. Same reason model B resets its
+   * question on the filter callbacks. `EMPTY_SELECTION` (a tap on empty canvas)
+   * is a deselect, not a focus, so it leaves the detent alone.
+   */
+  // The rail is a sibling of the vertical list, so it needs the same section/row
+  // narrowing and sort the list applies — see `railListings`.
+  const modelDRailListings = useMemo(
+    () => (isModelD && isMobile ? railListings(viewState.listings, viewState.selection, sortBy) : []),
+    [isModelD, isMobile, viewState.listings, viewState.selection, sortBy],
+  );
+
+  const modelDExpandedListing = useMemo(
+    () =>
+      drawer.expandedListingId
+        ? viewState.listings.find((l) => l.listingId === drawer.expandedListingId) ?? null
+        : null,
+    [drawer.expandedListingId, viewState.listings],
+  );
+
+  const handleMapSelect = useCallback(
+    (selection: SelectionState) => {
+      if (isModelD && isMobile && selection.sectionId) drawer.focusFromMap();
+      viewState.handleSelect(selection);
+    },
+    [isModelD, isMobile, drawer, viewState],
+  );
+
   const handleToggleCompareFromDetail = useCallback(() => {
     if (detailListingId) handleToggleCompare(detailListingId);
   }, [detailListingId, handleToggleCompare]);
@@ -526,10 +565,20 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
             </div>
           )}
 
-          {/* Map area */}
+          {/* Map area.
+              Model D's drawer floats over the map rather than sitting below it,
+              so the map takes the whole remaining area and the drawer's detent
+              decides how much of it stays uncovered. Every other model keeps the
+              fixed 35dvh band with the listings region beneath it. */}
           <div
-            className={`flex items-center justify-center ${!isMobile ? 'flex-1 min-w-0 h-full' : 'shrink-0'}`}
-            style={isMobile ? { height: MOBILE_MAP_HEIGHT } : undefined}
+            className={`flex items-center justify-center ${
+              !isMobile
+                ? 'flex-1 min-w-0 h-full'
+                : isModelD
+                  ? 'flex-1 min-h-0 w-full'
+                  : 'shrink-0'
+            }`}
+            style={isMobile && !isModelD ? { height: MOBILE_MAP_HEIGHT } : undefined}
           >
             <div className="relative w-full h-full">
               <Suspense fallback={mapFallback}>
@@ -544,7 +593,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                   selection={viewState.selection}
                   selectedListing={viewState.selectedListing}
                   hoverState={viewState.hoverState}
-                  onSelect={viewState.handleSelect}
+                  onSelect={handleMapSelect}
                   onHover={viewState.handleHoverFromMap}
                   isMobile={isMobile}
                   zoomedDisplay={config.zoomedDisplay}
@@ -619,8 +668,10 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
             </div>
           </div>
 
-          {/* Mobile: filters + listings panel */}
-          {isMobile && (
+          {/* Mobile: filters + listings panel.
+              Model D replaces the fixed split with a draggable drawer; every
+              other model keeps the original layout untouched. */}
+          {isMobile && !isModelD && (
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-white">
               <div className="shrink-0 flex flex-col gap-3 px-3 pt-3 pb-3">
                 <FilterChips
@@ -672,12 +723,103 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
             </div>
           )}
 
+          {isMobile && isModelD && (
+            <ListingsDrawer
+              drawer={drawer}
+              mapHeight={MOBILE_MAP_HEIGHT}
+              onSettled={() => mapInstanceRef.current?.resize()}
+              filterChips={
+                    <FilterChips
+                      variant="mobile"
+                      quantityFilter={viewState.quantityFilter}
+                      onQuantityFilterChange={setQuantityFilter}
+                      onOpenFilters={() => setIsFilterSheetOpen(true)}
+                      isFiltersOpen={isFilterSheetOpen}
+                      comparedCount={comparison.comparedCount}
+                      onOpenComparison={comparison.openComparison}
+                      comparisonModel={comparisonModel}
+                      isDecisionPanelOpen={decision.isPanelOpen}
+                      onToggleDecisionPanel={decision.togglePanel}
+                      isDecisionActive={decision.hasActiveQuestion}
+                      decisionMatchCount={viewState.listings.length}
+                      availablePerks={viewState.availablePerks}
+                      perkFilter={viewState.perkFilter}
+                      onTogglePerk={togglePerk}
+                      availableZones={viewState.availableZones}
+                      zoneFilter={viewState.zoneFilter}
+                      onToggleZone={toggleZone}
+                      maxPrice={viewState.maxPrice}
+                      onMaxPriceChange={setMaxPrice}
+                      minDealScore={viewState.minDealScore}
+                      onMinDealScoreChange={setMinDealScore}
+                      priceFilterCount={viewState.priceFilterCount}
+                      onOpenZones={() => setIsZoneSheetOpen(true)}
+                    />
+              }
+              listingsPanel={
+                    <ListingsPanel
+                      className="w-full h-full bg-white"
+                      {...decisionPanelProps}
+                      listings={viewState.listings}
+                      zoneColorBySectionId={zoneColorBySectionId}
+                      selection={panelSelection}
+                      hoverState={viewState.hoverState}
+                      sortBy={sortBy}
+                      onSortByChange={setSortBy}
+                      showHeader={false}
+                      onSelectListing={viewState.handleSelectFromPanel}
+                      onHoverListing={viewState.handleHoverFromPanel}
+                      hasActiveFilters={viewState.hasActiveFilters}
+                      onClearFilters={clearFilters}
+                      disableHover={isMobile}
+                      onPolePosition={viewState.handlePolePosition}
+                    />
+              }
+              rail={
+                <CardRail
+                  listings={modelDRailListings}
+                  zoneColorBySectionId={zoneColorBySectionId}
+                  selectedListingId={viewState.selection.listingId}
+                  onCenterListing={(listing) => viewState.setSelection({
+                    sectionId: listing.sectionId,
+                    rowId: listing.rowId,
+                    listingId: listing.listingId,
+                    seatIds: listing.seatIds,
+                  })}
+                  onExpand={drawer.expand}
+                  hasActiveFilters={viewState.hasActiveFilters}
+                  onClearFilters={clearFilters}
+                  onRaiseDrawer={() => drawer.setDetent('default')}
+                />
+              }
+              expanded={
+                modelDExpandedListing ? (
+                  <ExpandingCard
+                    key={modelDExpandedListing.listingId}
+                    listing={modelDExpandedListing}
+                    eventInfo={model.eventInfo}
+                    initialQuantity={viewState.quantityFilter}
+                    isCompared={comparison.isCompared(modelDExpandedListing.listingId)}
+                    isComparisonFull={comparison.isComparisonFull}
+                    onToggleCompare={() => handleToggleCompare(modelDExpandedListing.listingId)}
+                    onCollapse={drawer.collapse}
+                    onSeeAllInSection={handleSeeAllInSection}
+                  />
+                ) : null
+              }
+            />
+          )}
+
         </div>
 
         {/* Mobile: detail overlay — covers full viewport (map + listings). It is a
             sibling of the page rather than a child, so the page can scale back
             underneath it without dragging the detail along. */}
-        {isMobile && showDetailOverlay && detailListing && (
+        {/* Gated on the detent, not on viewMode alone: `handleSelect` sets
+            viewMode 'detail' once a pin resolves a listing, and under model D a
+            pin tap must land in the card rail instead of raising this page. A row
+            tap in the vertical list only happens at `full` or `default`. */}
+        {isMobile && showDetailOverlay && detailListing && (!isModelD || drawer.detent !== 'cards') && (
             <div
               className={`absolute inset-0 z-[60] detail-panel--${detailPhase}`}
               onAnimationEnd={handleDetailAnimationEnd}
