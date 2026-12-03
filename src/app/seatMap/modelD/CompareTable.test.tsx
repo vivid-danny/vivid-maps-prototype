@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Listing } from '../model/types';
-import { COMPARE_ROW_KEYS, COMPARE_ROW_LABELS } from './rows';
+import { COMPARE_ROW_KEYS, COMPARE_ROW_LABELS } from './compareRows';
 import { CompareTable, type CompareTableProps } from './CompareTable';
 
 function createListing(overrides: Partial<Listing> = {}): Listing {

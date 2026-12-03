@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Listing } from '../model/types';
-import { COMPARE_ROW_KEYS, compareRows } from './rows';
+import { COMPARE_ROW_KEYS, compareRows } from './compareRows';
 
 function createListing(overrides: Partial<Listing> = {}): Listing {
   return {

@@ -108,7 +108,6 @@ src/app/routes.ts
 src/app/components/MapLibreVenue.tsx
 src/app/seatMap/components/SeatMapRoot.tsx
 src/app/seatMap/decisionTree/
-src/app/seatMap/compareTable/
 src/app/seatMap/modelD/
 src/app/seatMap/maplibre/
 src/app/seatMap/state/
@@ -183,7 +182,7 @@ Important MapLibre files:
   both the list and the map. Model D is the compare table (see below). Under model B and off,
   model A's Compare chip is hidden.
   Do not document `compareEnabled` or `ComparisonRow` — those were removed.
-- **Model D** (`/model-d`, `src/app/seatMap/compareTable/` + `src/app/seatMap/modelD/`) is an
+- **Model D** (`/model-d`, `src/app/seatMap/modelD/`) is an
   alternative to model A, built to be tested beside it. Its venue map, filters, listing model
   and pins are model A's, unchanged — drift there would contaminate the comparison.
   What differs:

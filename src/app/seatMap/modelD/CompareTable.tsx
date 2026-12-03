@@ -4,7 +4,7 @@ import type { LayoutMode, Listing } from '../model/types';
 import { formatPrice } from '../behavior/utils';
 import { DealScorePill } from '../../components/listingRow/DealScorePill';
 import { MetaLine } from '../../components/listingRow/MetaLine';
-import { COMPARE_ROW_KEYS, COMPARE_ROW_LABELS, compareRows, type CompareRowValue } from './rows';
+import { COMPARE_ROW_KEYS, COMPARE_ROW_LABELS, compareRows, type CompareRowValue } from './compareRows';
 
 export interface CompareTableProps {
   listings: Listing[];

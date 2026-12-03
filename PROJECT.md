@@ -168,8 +168,7 @@ Pins are suppressed or replaced when selection or hover overlays would otherwise
 - [src/app/seatMap/maplibre/useMapSelectionSync.ts](/Users/daniel.lopez/vividseats/vivid-maps-prototype/src/app/seatMap/maplibre/useMapSelectionSync.ts)
 - [src/app/seatMap/maplibre/useFeatureState.ts](/Users/daniel.lopez/vividseats/vivid-maps-prototype/src/app/seatMap/maplibre/useFeatureState.ts)
 - [src/app/seatMap/maplibre/loadDecoratedDetailGeoJson.ts](/Users/daniel.lopez/vividseats/vivid-maps-prototype/src/app/seatMap/maplibre/loadDecoratedDetailGeoJson.ts)
-- `src/app/seatMap/compareTable/` — model D's compare table, modal and sheet
-- `src/app/seatMap/modelD/` — model D's mobile drawer, card rail and expanding card
+- `src/app/seatMap/modelD/` — model D's compare table, modal, sheet, mobile drawer, card rail and expanding card
 
 ## Notes
 
