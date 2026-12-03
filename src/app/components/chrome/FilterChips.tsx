@@ -131,6 +131,8 @@ export function FilterChips({
   const selectedZoneLabels = availableZones.filter((zone) => zoneFilter.has(zone.id));
   const showCompare = (comparisonModel === 'a' || comparisonModel === 'c') && comparedCount > 0 && !!onOpenComparison;
   const showDecisionTrigger = comparisonModel === 'b' && !!onToggleDecisionPanel;
+  /** Model C's compare chip leads the mobile row, second after All Filters. */
+  const compareChipLeads = isMobile && comparisonModel === 'c';
   // Every chip starts at its content width; desktop shares only the surplus, so a
   // row with room still reads as a filled row and a row without one overflows
   // into the scroller rather than squeezing "$28 - $1,350" or "Club Reserved".
@@ -238,7 +240,10 @@ export function FilterChips({
         </button>
       )}
 
-      {!isMobile && compareChip}
+      {/* Model C puts compare second on mobile, right after All Filters — it is the
+          way back into the table, so it sits where a thumb lands rather than at the
+          end of a scrolling row. Model A keeps it last, unchanged. */}
+      {(!isMobile || compareChipLeads) && compareChip}
 
       {decisionTrigger}
 
@@ -326,7 +331,7 @@ export function FilterChips({
         </FilterDropdown>
       ) : null}
 
-      {isMobile && compareChip}
+      {isMobile && !compareChipLeads && compareChip}
     </>
   );
 
