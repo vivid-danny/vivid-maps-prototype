@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Users } from 'lucide-react';
+import { Eye, EyeOff, Users, X } from 'lucide-react';
 import type { Listing } from '../model/types';
 import { formatPrice } from '../behavior/utils';
 import { listingSeatLabel } from '../behavior/seatNumbers';
@@ -11,6 +11,8 @@ export interface RailCardProps {
   accentColor: string | null;
   isSelected: boolean;
   onClick: () => void;
+  /** Leave card mode and go back to the vertical list. */
+  onClose: () => void;
 }
 
 /**
@@ -30,7 +32,7 @@ const PHOTO_HEIGHT = 120;
 const BADGE =
   'flex items-center gap-1 rounded-[3px] bg-white/95 px-1.5 py-0.5 text-[10px] font-medium leading-[14px] text-ink shadow-[0_1px_2px_rgba(4,9,44,0.12)] backdrop-blur-sm';
 
-export function RailCard({ listing, accentColor, isSelected, onClick }: RailCardProps) {
+export function RailCard({ listing, accentColor, isSelected, onClick, onClose }: RailCardProps) {
   const seatLabel = listingSeatLabel(listing);
   const meta = [
     listing.rowNumber === null ? null : `Row ${listing.rowNumber}`,
@@ -38,6 +40,7 @@ export function RailCard({ listing, accentColor, isSelected, onClick }: RailCard
   ].filter((part): part is string => part !== null);
 
   return (
+    <div className="relative h-full">
     <button
       type="button"
       onClick={onClick}
@@ -106,5 +109,19 @@ export function RailCard({ listing, accentColor, isSelected, onClick }: RailCard
         </div>
       </div>
     </button>
+
+      {/* The carousel has no drag handle, so the way back to the list lives on
+          the card — as it does in the reference's compact card. A sibling of the
+          card button rather than a child: nesting buttons is invalid HTML. */}
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Back to all tickets"
+        title="Back to all tickets"
+        className="absolute right-2 top-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/95 text-ink shadow-[0_1px_3px_rgba(4,9,44,0.18)] backdrop-blur-sm transition-colors hover:bg-white"
+      >
+        <X className="h-4 w-4" />
+      </button>
+    </div>
   );
 }

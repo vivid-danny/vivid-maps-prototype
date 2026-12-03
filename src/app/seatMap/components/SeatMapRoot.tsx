@@ -654,6 +654,13 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
             </div>
           )}
 
+          {isMobile && isModelD ? (
+            /* Model D's map and drawer share one positioned region, and that
+               region starts below the filter row. The drawer is `absolute` to
+               it, so `sheetTop`'s `0px` at the `full` detent means "just under
+               the chips" rather than "the top of the page" — which is what used
+               to cover the chip row with the listings panel. */
+            <div className="relative flex min-h-0 flex-1 flex-col">
           {/* Map area.
               Model D's drawer floats over the map rather than sitting below it,
               so the map takes the whole remaining area and the drawer's detent
@@ -764,6 +771,172 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
               </div>
             </div>
           </motion.div>
+            <ListingsDrawer
+              drawer={drawer}
+              mapHeight={MOBILE_MAP_HEIGHT}
+              onSettled={() => mapInstanceRef.current?.resize()}
+              listingsPanel={
+                    <ListingsPanel
+                      className="w-full h-full bg-white"
+                      {...decisionPanelProps}
+                      listings={viewState.listings}
+                      zoneColorBySectionId={zoneColorBySectionId}
+                      selection={panelSelection}
+                      hoverState={viewState.hoverState}
+                      sortBy={sortBy}
+                      onSortByChange={setSortBy}
+                      showHeader={false}
+                      onSelectListing={viewState.handleSelectFromPanel}
+                      onHoverListing={viewState.handleHoverFromPanel}
+                      hasActiveFilters={viewState.hasActiveFilters}
+                      onClearFilters={clearFilters}
+                      disableHover={isMobile}
+                      onPolePosition={viewState.handlePolePosition}
+                    />
+              }
+              rail={
+                <CardRail
+                  listings={modelDRailListings}
+                  zoneColorBySectionId={zoneColorBySectionId}
+                  selectedListingId={viewState.selection.listingId}
+                  onCenterListing={handleRailCenter}
+                  onExpand={drawer.expand}
+                  hasActiveFilters={viewState.hasActiveFilters}
+                  onClearFilters={clearFilters}
+                  onRaiseDrawer={() => drawer.setDetent('default')}
+                />
+              }
+              expanded={
+                modelDExpandedListing ? (
+                  <ExpandingCard
+                    key={modelDExpandedListing.listingId}
+                    listing={modelDExpandedListing}
+                    eventInfo={model.eventInfo}
+                    initialQuantity={viewState.quantityFilter}
+                    isCompared={comparison.isCompared(modelDExpandedListing.listingId)}
+                    isComparisonFull={comparison.isComparisonFull}
+                    onToggleCompare={() => handleToggleCompare(modelDExpandedListing.listingId)}
+                    onCollapse={drawer.collapse}
+                    onSeeAllInSection={handleSeeAllInSection}
+                  />
+                ) : null
+              }
+            />
+            </div>
+          ) : (
+            <>
+          {/* Map area.
+              Model D's drawer floats over the map rather than sitting below it,
+              so the map takes the whole remaining area and the drawer's detent
+              decides how much of it stays uncovered. Every other model keeps the
+              fixed 35dvh band with the listings region beneath it. */}
+          <motion.div
+            className={`flex items-center justify-center ${
+              !isMobile ? 'flex-1 min-w-0 h-full' : 'shrink-0 w-full'
+            }`}
+            // Model D's container tracks the drawer rather than filling the page
+            // behind it: the drawer's top *is* the bottom of what the buyer can
+            // see, so making that the container's height keeps the venue centred
+            // in the visible area instead of behind the sheet. `onSettled` calls
+            // `map.resize()` once the drag lands, which preserves the centre
+            // point across the new size.
+            style={isMobile ? { height: mobileMapHeight } : undefined}
+            animate={isMobile && isModelD ? { height: mobileMapHeight } : undefined}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { type: 'tween', duration: 0.26, ease: [0.4, 0, 0.2, 1] }
+            }
+          >
+            <div className="relative w-full h-full">
+              <Suspense fallback={mapFallback}>
+                <LazyMapLibreVenue
+                  seatColors={config.seatColors}
+                  model={venueModel}
+                  theme={config.theme}
+                  displayMode={controller.displayMode}
+                  seatableIds={seatableIds}
+                  sectionCenters={sectionCenters}
+                  assets={mapDef.assets}
+                  selection={viewState.selection}
+                  selectedListing={viewState.selectedListing}
+                  hoverState={viewState.hoverState}
+                  onSelect={handleMapSelect}
+                  onHover={viewState.handleHoverFromMap}
+                  isMobile={isMobile}
+                  zoomedDisplay={config.zoomedDisplay}
+                  showConnectors={config.showConnectors}
+                  pinDensity={config.pinDensity}
+                  venueFill={config.venueFill}
+                  venueStroke={config.venueStroke}
+                  sectionStroke={config.sectionStroke}
+                  mapBackground={config.mapBackground}
+                  sectionBase={config.sectionBase}
+                  rowStrokeColor={config.rowStrokeColor}
+                  rowFillColor={config.rowFillColor}
+                  overlays={config.overlays}
+                  onZoomChange={handleZoomChange}
+                  onMapReady={handleMapReady}
+                  filteredListingsBySection={viewState.listingsBySection}
+                  filteredPinsBySection={viewState.pinsBySection}
+                  comparedListingIds={comparison.comparedIds}
+                />
+              </Suspense>
+              {isMobile && (
+                <div
+                  aria-hidden
+                  className="absolute right-3 bottom-3 z-[40] flex h-8 w-8 items-center justify-center rounded border border-line-thin bg-white"
+                >
+                  <Icon name="info" />
+                </div>
+              )}
+              <div className="absolute top-4 left-4 z-[40] flex items-center gap-2">
+                {!isMobile && (
+                  <div className="flex items-center">
+                    <button
+                      onClick={() => mapInstanceRef.current?.zoomIn()}
+                      className="flex items-center justify-center w-8 h-8 bg-white hover:bg-gray-50 active:bg-gray-100 border-y border-l border-line-thin rounded-l cursor-pointer transition-colors duration-100"
+                      aria-label="Zoom in"
+                    >
+                      <Icon name="plus" />
+                    </button>
+                    <button
+                      onClick={() => mapInstanceRef.current?.zoomOut()}
+                      className="flex items-center justify-center w-8 h-8 bg-white hover:bg-gray-50 active:bg-gray-100 border border-line-thin rounded-r cursor-pointer transition-colors duration-100"
+                      aria-label="Zoom out"
+                    >
+                      <Icon name="minus" />
+                    </button>
+                  </div>
+                )}
+                <button
+                  onClick={() => {
+                    const map = mapInstanceRef.current;
+                    viewState.clearSelectionState();
+                    setCurrentScale(ROW_ZOOM_MIN - 1);
+                    if (map) {
+                      isResettingRef.current = true;
+                      fitVenue(map, { padding: isMobile ? 0 : 40, duration: 600 });
+                      map.once('idle', () => {
+                        isResettingRef.current = false;
+                        setCurrentScale(map.getZoom());
+                      });
+                    }
+                  }}
+                  className="flex items-center justify-center w-8 h-8 bg-white hover:bg-gray-50 active:bg-gray-100 border border-line-thin rounded cursor-pointer transition-all duration-150"
+                  style={{
+                    opacity: hasActiveSelection ? 1 : 0,
+                    pointerEvents: hasActiveSelection ? 'auto' : 'none',
+                  }}
+                  aria-label="Reset map"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-ink" />
+                </button>
+              </div>
+            </div>
+          </motion.div>
+            </>
+          )}
 
           {/* Mobile: filters + listings panel.
               Model D replaces the fixed split with a draggable drawer; every
@@ -820,59 +993,6 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
             </div>
           )}
 
-          {isMobile && isModelD && (
-            <ListingsDrawer
-              drawer={drawer}
-              mapHeight={MOBILE_MAP_HEIGHT}
-              onSettled={() => mapInstanceRef.current?.resize()}
-              listingsPanel={
-                    <ListingsPanel
-                      className="w-full h-full bg-white"
-                      {...decisionPanelProps}
-                      listings={viewState.listings}
-                      zoneColorBySectionId={zoneColorBySectionId}
-                      selection={panelSelection}
-                      hoverState={viewState.hoverState}
-                      sortBy={sortBy}
-                      onSortByChange={setSortBy}
-                      showHeader={false}
-                      onSelectListing={viewState.handleSelectFromPanel}
-                      onHoverListing={viewState.handleHoverFromPanel}
-                      hasActiveFilters={viewState.hasActiveFilters}
-                      onClearFilters={clearFilters}
-                      disableHover={isMobile}
-                      onPolePosition={viewState.handlePolePosition}
-                    />
-              }
-              rail={
-                <CardRail
-                  listings={modelDRailListings}
-                  zoneColorBySectionId={zoneColorBySectionId}
-                  selectedListingId={viewState.selection.listingId}
-                  onCenterListing={handleRailCenter}
-                  onExpand={drawer.expand}
-                  hasActiveFilters={viewState.hasActiveFilters}
-                  onClearFilters={clearFilters}
-                  onRaiseDrawer={() => drawer.setDetent('default')}
-                />
-              }
-              expanded={
-                modelDExpandedListing ? (
-                  <ExpandingCard
-                    key={modelDExpandedListing.listingId}
-                    listing={modelDExpandedListing}
-                    eventInfo={model.eventInfo}
-                    initialQuantity={viewState.quantityFilter}
-                    isCompared={comparison.isCompared(modelDExpandedListing.listingId)}
-                    isComparisonFull={comparison.isComparisonFull}
-                    onToggleCompare={() => handleToggleCompare(modelDExpandedListing.listingId)}
-                    onCollapse={drawer.collapse}
-                    onSeeAllInSection={handleSeeAllInSection}
-                  />
-                ) : null
-              }
-            />
-          )}
 
         </div>
 

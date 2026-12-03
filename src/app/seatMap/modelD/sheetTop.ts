@@ -31,8 +31,14 @@ export const RAIL_BOTTOM_GAP = 32;
  */
 export const RAIL_STRIP_HEIGHT = RAIL_CARD_HEIGHT + RAIL_BOTTOM_GAP;
 
-/** How much of the map stays visible above an expanded card. */
-const EXPANDED_TOP = '15dvh';
+/**
+ * An expanded card takes the whole region.
+ *
+ * It is a ticket-detail page, not a peek at one: its content scrolls under a
+ * sticky bottom bar, which needs the height. Leaving a strip of map above it
+ * also left the card looking like a sheet that had not finished opening.
+ */
+const EXPANDED_TOP = '0px';
 
 /**
  * Where the top of the drawer sits, as a CSS length.

@@ -73,45 +73,39 @@ export function ExpandingCard({
   ].filter((part): part is string => part !== null);
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-t-lg bg-white shadow-[0_-2px_12px_rgba(4,9,44,0.12)]">
-      <div className="relative shrink-0">
-        <img
-          src={listing.seatViewUrl}
-          alt={`View from Section ${listing.sectionLabel}`}
-          className="h-[180px] w-full object-cover"
-        />
-        <button
-          type="button"
-          onClick={onCollapse}
-          aria-label="Close ticket details"
-          className="absolute right-3 top-3 flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] bg-white text-ink shadow-[0_1px_3px_rgba(4,9,44,0.05),0_1px_2px_-1px_rgba(4,9,44,0.08),0_0_0_1px_rgba(4,9,44,0.06)] transition-colors hover:bg-surface-50"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+    <div className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-t-lg bg-white shadow-[0_-2px_12px_rgba(4,9,44,0.12)]">
 
-      {/* Header row: what these tickets are, and how many you want. */}
-      <div className="flex shrink-0 items-start gap-3 border-b border-line-thin px-4 py-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p className="truncate text-body font-bold text-ink">{locationParts.join(' · ')}</p>
-          <div className="flex items-center gap-1.5">
-            <span className="text-small font-medium text-ink">
-              {formatPrice(listing.price)}
-              <span className="font-normal text-ink-secondary"> ea</span>
-            </span>
-            <DealScorePill score={listing.dealScore} />
-          </div>
-        </div>
-        <ChipSelect
-          value={quantity}
-          options={quantityOptions}
-          onChange={setQuantity}
-          ariaLabel="Ticket quantity"
-          className="relative flex h-9 shrink-0 cursor-pointer items-center justify-between gap-1 rounded-[4px] border border-line bg-white px-3 text-small text-ink focus-visible:ring-1 focus-visible:ring-[#CE3197]"
-        />
-      </div>
 
+      {/* Only the bottom bar is pinned — the seat view and the header row scroll
+          with the rest of the page, so they live inside the scroll container. */}
       <div className="scroll-gutter min-h-0 flex-1 overflow-y-auto">
+        <div className="relative shrink-0">
+          <img
+            src={listing.seatViewUrl}
+            alt={`View from Section ${listing.sectionLabel}`}
+            className="h-[180px] w-full object-cover"
+          />
+        </div>
+        {/* Header row: what these tickets are, and how many you want. */}
+        <div className="flex shrink-0 items-start gap-3 border-b border-line-thin px-4 py-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="truncate text-body font-bold text-ink">{locationParts.join(' · ')}</p>
+            <div className="flex items-center gap-1.5">
+              <span className="text-small font-medium text-ink">
+                {formatPrice(listing.price)}
+                <span className="font-normal text-ink-secondary"> ea</span>
+              </span>
+              <DealScorePill score={listing.dealScore} />
+            </div>
+          </div>
+          <ChipSelect
+            value={quantity}
+            options={quantityOptions}
+            onChange={setQuantity}
+            ariaLabel="Ticket quantity"
+            className="relative flex h-9 shrink-0 cursor-pointer items-center justify-between gap-1 rounded-[4px] border border-line bg-white px-3 text-small text-ink focus-visible:ring-1 focus-visible:ring-[#CE3197]"
+          />
+        </div>
         {onSeeAllInSection && (
           <div className="px-4 pt-3">
             <button
@@ -147,6 +141,15 @@ export function ExpandingCard({
           </DetailSection>
         )}
       </div>
+
+      <button
+        type="button"
+        onClick={onCollapse}
+        aria-label="Close ticket details"
+        className="absolute right-3 top-3 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/95 text-ink shadow-[0_1px_3px_rgba(4,9,44,0.18)] backdrop-blur-sm transition-colors hover:bg-white"
+      >
+        <X className="h-4 w-4" />
+      </button>
 
       {/* Sticky bottom bar. Compare is an outline variant of Checkout — same
           height and radius, pink border on white — so it reads as the secondary

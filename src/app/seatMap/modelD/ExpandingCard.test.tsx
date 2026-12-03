@@ -101,4 +101,18 @@ describe('ExpandingCard', () => {
     );
     expect(markup).toContain('disabled');
   });
+
+  /**
+   * Only the bottom bar is sticky: the seat view and the header row scroll with
+   * the rest of the page, so they must live inside the scroll container.
+   */
+  it('scrolls the seat view and header row with the page, pinning only the bar', () => {
+    const markup = renderToStaticMarkup(<ExpandingCard {...cardProps(createListing())} />);
+    const scrollerStart = markup.indexOf('overflow-y-auto');
+    const photo = markup.indexOf('<img');
+    const checkout = markup.indexOf('Checkout');
+    expect(scrollerStart).toBeGreaterThan(-1);
+    expect(photo).toBeGreaterThan(scrollerStart);
+    expect(checkout).toBeGreaterThan(photo);
+  });
 });

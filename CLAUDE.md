@@ -220,12 +220,24 @@ Important MapLibre files:
     Dragging back up starts from a vertical gesture on the carousel: `ListingsDrawer` claims
     the gesture only once it has moved 10px and is more vertical than horizontal, so a
     sideways swipe still belongs to the carousel.
+  - **Model D's map and drawer share one positioned region, and that region starts below the
+    filter row.** The drawer is `absolute` to it, so `sheetTop`'s `0px` means "just under the
+    chips" rather than "the top of the page" — which is what used to let the `full` detent
+    cover the chip row. Bounds alone will not catch that regression; check occlusion with
+    `document.elementFromPoint`.
+  - An **expanded rail card takes the full height of that region** (`EXPANDED_TOP = '0px'`).
+    Everything but the bottom bar scrolls: the seat view and the header row live *inside* the
+    scroll container, the Checkout/Compare bar is pinned outside it, and the close button is
+    absolute to the card so it survives the scroll.
   - A rail card is `RailCard`, **not** `ListingCard`. The list row is an 80px band with the
     seat view in a 100px lane, built to stack; a card alone over the map follows the
     reference's compact-card pattern instead — seat view full width across the top, perk
     badges over its lower edge, then a two-column info row with the zone accent closing its
     left edge. `sheetTop.ts` carries the geometry (`RAIL_CARD_HEIGHT`, `RAIL_BOTTOM_GAP`);
-    the carousel keeps real space beneath it rather than running to the screen edge.
+    the carousel keeps real space beneath it rather than running to the screen edge. Each card
+    carries its own close button — with no handle at this detent, that is the way back to the
+    vertical list. It is a *sibling* of the card button, not a child: nesting buttons is
+    invalid HTML and the inner one does not reliably fire.
   - **The mobile map container tracks the drawer.** Its height is the drawer's own
     `sheetTop`, so the venue stays centred in what the buyer can actually see instead of
     behind the sheet; `map.resize()` runs once on settle, which preserves the centre point.

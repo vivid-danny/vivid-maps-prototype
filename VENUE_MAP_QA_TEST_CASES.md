@@ -307,6 +307,10 @@ This document is organized by interaction area. Each area contains a brief summa
 | 16.27 | At the card detent, drag upward from the carousel | The drawer rises to the default split. A sideways swipe instead scrolls the carousel and leaves the detent alone. | MWeb |
 | 16.28 | Change detents and watch the map | The map container resizes with the drawer and the venue stays centred in the visible area, rather than sitting behind the sheet. | MWeb |
 | 16.29 | Read the mobile chip row left to right | All Filters, then Compare, then Price, Tickets, Zones. | MWeb |
+| 16.30 | Drag to the full detent and try to tap a filter chip | The chip row is still *tappable*, not just visible — the listings panel must not cover it. Check by tapping, not by looking. | MWeb |
+| 16.31 | Expand a rail card | It fills the whole area below the filter row, with the Checkout/Compare bar flush to the bottom of the screen. | MWeb |
+| 16.32 | Scroll an expanded card's content | The seat view and header row scroll away with the page; only the bottom bar stays put, and the close button stays reachable. | MWeb |
+| 16.33 | Tap the close button on a horizontal card | The drawer returns to the vertical list. Tapping the card body instead expands it — the two must not be confused. | MWeb |
 | 16.21 | Load `/model-a` and `/model-b` after using model D | Model A still shows its right-hand tray panel and hides its chip at zero; model B still shows its question panel. Neither grows a drag handle or a card rail. | All |
 | 16.22 | Enable reduced motion, then change detents | The drawer snaps between detents without a tween. | MWeb |
 

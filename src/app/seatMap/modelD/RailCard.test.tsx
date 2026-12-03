@@ -36,6 +36,7 @@ function props(listing: Listing) {
     accentColor: '#4C85D0',
     isSelected: false,
     onClick: () => {},
+    onClose: () => {},
   };
 }
 
@@ -89,5 +90,19 @@ describe('RailCard', () => {
     );
     expect(markup).toContain('Section 214');
     expect(markup).not.toContain('Row null');
+  });
+
+  /** The carousel has no handle, so the card carries the way back to the list. */
+  it('offers a close control that returns to the list', () => {
+    const markup = renderToStaticMarkup(<RailCard {...props(createListing())} />);
+    expect(markup).toContain('Back to all tickets');
+  });
+
+  it('keeps close as its own button, not nested inside the card button', () => {
+    const markup = renderToStaticMarkup(<RailCard {...props(createListing())} />);
+    const closeIndex = markup.indexOf('Back to all tickets');
+    const cardButtonEnd = markup.indexOf('</button>');
+    // The card button must close before the close button opens.
+    expect(cardButtonEnd).toBeLessThan(closeIndex);
   });
 });

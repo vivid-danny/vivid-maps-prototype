@@ -134,6 +134,7 @@ export function CardRail({
                 accentColor={zoneColorBySectionId.get(listing.sectionId) ?? null}
                 isSelected={listing.listingId === selectedListingId}
                 onClick={() => onExpand(listing.listingId)}
+                onClose={onRaiseDrawer}
               />
             </div>
           );

@@ -46,8 +46,13 @@ describe('sheetTop', () => {
    * the buyer sees the top of a seat-view photo and no header row, no detail
    * sections and no Checkout.
    */
-  it('grows the sheet to near-full height when a card is expanded', () => {
-    expect(sheetTop('cards', MAP_HEIGHT, true)).toBe('15dvh');
+  /**
+   * An expanded card is a ticket-detail page, not a peek: it takes the full
+   * height of the region so its own content can scroll under a sticky bottom
+   * bar, rather than leaving a strip of map above it.
+   */
+  it('takes the full height of the region when a card is expanded', () => {
+    expect(sheetTop('cards', MAP_HEIGHT, true)).toBe('0px');
   });
 
   it('ignores expansion at the detents where no card can be expanded', () => {
