@@ -9,6 +9,8 @@ import { FilterSheet } from '../../components/chrome/FilterSheet';
 import { Icon } from '../../components/chrome/Icon';
 import { TicketDetail } from '../../components/ticketDetail/TicketDetail';
 import { ComparisonView } from '../../components/comparison/ComparisonView';
+import { CompareTableModal } from '../compareTable/CompareTableModal';
+import { CompareTableSheet } from '../compareTable/CompareTableSheet';
 import { createDefaultSeatMapConfig } from '../config/defaults';
 import { getDealColor, getZoneColor, THEMES } from '../config/themes';
 import { useSeatMapConfig } from '../state/useSeatMapConfig';
@@ -20,6 +22,7 @@ import { ROW_ZOOM_MIN, SEAT_ZOOM_MIN } from '../maplibre/constants';
 import { fitVenue } from '../maplibre/fitVenue';
 import { useSeatMapPrototypeViewState } from '../state/useSeatMapPrototypeViewState';
 import { useComparison } from '../state/useComparison';
+import { closesComparisonWhenEmpty } from '../behavior/comparison';
 import { useLayoutMode } from '../state/useLayoutMode';
 import { PrototypeControls } from './PrototypeControls';
 import { useDecisionTree } from '../decisionTree/useDecisionTree';
@@ -47,6 +50,7 @@ interface SeatMapRootProps {
 export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMapRootProps) {
   const mapDef = MAP_REGISTRY[0]!;
   const isModelA = comparisonModel === 'a';
+  const isModelD = comparisonModel === 'd';
 
   const mapInstanceRef = useRef<MaplibreMap | null>(null);
   const isResettingRef = useRef(false);
@@ -159,7 +163,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
     navigateFn,
     decisionPredicates: decision.predicates,
   });
-  const comparison = useComparison(viewState.listings);
+  const comparison = useComparison(viewState.listings, closesComparisonWhenEmpty(comparisonModel));
 
   /**
    * An active question supplies the ordering, so the panel's sort control steps
@@ -500,7 +504,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                         layoutMode={layoutMode}
                         initialQuantity={viewState.quantityFilter}
                         onBack={viewState.handleBackToListings}
-                        showCompare={isModelA}
+                        showCompare={isModelA || isModelD}
                         isCompared={!!detailListingId && comparison.isCompared(detailListingId)}
                         comparedCount={comparison.comparedCount}
                         isComparisonFull={comparison.isComparisonFull}
@@ -689,7 +693,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                   layoutMode={layoutMode}
                   initialQuantity={viewState.quantityFilter}
                   onBack={viewState.handleBackToListings}
-                  showCompare={isModelA}
+                  showCompare={isModelA || isModelD}
                   isCompared={!!detailListingId && comparison.isCompared(detailListingId)}
                   comparedCount={comparison.comparedCount}
                   isComparisonFull={comparison.isComparisonFull}
@@ -773,6 +777,34 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
         onRemove={comparison.handleRemoveFromComparison}
         onView={handleViewFromComparison}
       />
+
+      {/* Model D's comparison is a table rather than a stack of rows: a centered
+          modal on desktop, a near-full-height sheet on mobile. Model A's panel
+          above is untouched — the two models must stay comparable. */}
+      {isModelD &&
+        (isMobile ? (
+          <CompareTableSheet
+            isOpen={comparison.isComparisonOpen}
+            listings={comparison.comparedListings}
+            zoneColorBySectionId={zoneColorBySectionId}
+            layoutMode={layoutMode}
+            onClose={comparison.closeComparison}
+            onClearAll={comparison.clearComparison}
+            onRemove={comparison.handleRemoveFromComparison}
+            onView={handleViewFromComparison}
+          />
+        ) : (
+          <CompareTableModal
+            isOpen={comparison.isComparisonOpen}
+            listings={comparison.comparedListings}
+            zoneColorBySectionId={zoneColorBySectionId}
+            layoutMode={layoutMode}
+            onClose={comparison.closeComparison}
+            onClearAll={comparison.clearComparison}
+            onRemove={comparison.handleRemoveFromComparison}
+            onView={handleViewFromComparison}
+          />
+        ))}
     </div>
   );
 }

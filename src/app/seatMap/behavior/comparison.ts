@@ -75,3 +75,17 @@ export function showsCompareChip(model: ComparisonModel, comparedCount: number):
   if (model === 'a') return comparedCount > 0;
   return false;
 }
+
+/**
+ * Whether an open comparison surface should close itself once the set empties.
+ *
+ * Model A: yes. Its chip vanishes at zero, so an open tray holding nothing is
+ * unreachable and showing an empty shell is the worse end state.
+ *
+ * Model D: no. Its chip is always present and opens at zero deliberately — the
+ * table carries an empty state inviting the buyer to add tickets. Closing on
+ * empty would shut the surface in the same frame the chip opened it.
+ */
+export function closesComparisonWhenEmpty(model: ComparisonModel): boolean {
+  return model !== 'd';
+}

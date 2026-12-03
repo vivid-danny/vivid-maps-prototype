@@ -13,8 +13,10 @@ import {
  *
  * `listings` is the quantity-filtered set from useSeatMapPrototypeViewState — a
  * compared listing that drops out of that set leaves the comparison too.
+ *
+ * `closeWhenEmpty` defaults to true, which is model A's behaviour unchanged.
  */
-export function useComparison(listings: Listing[]) {
+export function useComparison(listings: Listing[], closeWhenEmpty = true) {
   const [comparedIds, setComparedIds] = useState<string[]>([]);
   const [isComparisonOpen, setIsComparisonOpen] = useState(false);
 
@@ -49,9 +51,13 @@ export function useComparison(listings: Listing[]) {
   const closeComparison = useCallback(() => setIsComparisonOpen(false), []);
 
   // Nothing left to compare — close the modal/sheet rather than show an empty shell.
+  // Model D opts out (`closesComparisonWhenEmpty`): its chip is always present and
+  // opens at zero on purpose, so the surface shows an empty state instead.
   useEffect(() => {
-    if (isComparisonOpen && comparedIds.length === 0) setIsComparisonOpen(false);
-  }, [isComparisonOpen, comparedIds.length]);
+    if (closeWhenEmpty && isComparisonOpen && comparedIds.length === 0) {
+      setIsComparisonOpen(false);
+    }
+  }, [closeWhenEmpty, isComparisonOpen, comparedIds.length]);
 
   return {
     comparedIds,

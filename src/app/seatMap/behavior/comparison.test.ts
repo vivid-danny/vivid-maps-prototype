@@ -3,6 +3,7 @@ import type { Listing } from '../model/types';
 import {
   getPriceStats,
   MAX_COMPARISON,
+  closesComparisonWhenEmpty,
   showsCompareChip,
   reconcileComparison,
   removeFromComparison,
@@ -153,5 +154,23 @@ describe('showsCompareChip', () => {
       expect(showsCompareChip(model, 0)).toBe(false);
       expect(showsCompareChip(model, 2)).toBe(false);
     }
+  });
+});
+
+describe('closesComparisonWhenEmpty', () => {
+  /**
+   * Model A's chip vanishes at zero, so an open tray with nothing in it is
+   * unreachable — closing it is the only sane end state.
+   */
+  it('closes an emptied tray under model A', () => {
+    expect(closesComparisonWhenEmpty('a')).toBe(true);
+  });
+
+  /**
+   * Model D's chip is always there and opens at zero on purpose: the surface
+   * carries an empty state. Auto-closing would shut it the instant it opened.
+   */
+  it('leaves model D\'s surface open when empty', () => {
+    expect(closesComparisonWhenEmpty('d')).toBe(false);
   });
 });
