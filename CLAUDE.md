@@ -135,8 +135,11 @@ Model C (`src/app/seatMap/compareTable/`):
 
 - `ComparisonTable.tsx` — the spec table: pinned attribute column, one scrolling column per saved
   listing; `layoutMode` narrows the columns so two show on a phone. Rows come from `rows.ts`
-  (`COMPARE_ROWS`, `compareCell`); `recommended.ts` picks the Recommended badge; `arrivesBy.ts`
-  and `VenueMiniPlan.tsx` feed cells.
+  (`COMPARE_ROWS`, `compareCell`); `arrivesBy.ts` and `VenueMiniPlan.tsx` feed cells. The table's
+  first attribute row sits flush against the shell's sticky header — there is no spacer row.
+  **There is no Recommended badge.** It was removed, so `recommended.ts` and
+  `recommended.test.ts` are kept but have no caller — model C ranks nothing, and the table is
+  purely a side-by-side read. Do not document a badge, and do not re-add one without asking.
 - `CompareShell.tsx` — the modal (desktop) / sheet (mobile) frame, phase advanced on `animationend`.
 - `DetailSheet.tsx` (+ `DetailSheetHeader.tsx`, `DetailStickyBar.tsx`) — the mobile detail sheet
   with peek and expanded stops.

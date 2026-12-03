@@ -2,7 +2,6 @@ import type { LayoutMode, Listing } from '../model/types';
 import type { SectionManifestEntry } from '../maplibre/useVenueManifest';
 import { DealScorePill } from '../../components/listingRow/DealScorePill';
 import { VenueMiniPlan } from './VenueMiniPlan';
-import { recommendedListingId } from './recommended';
 import { COMPARE_ROWS, compareCell, type CompareCell } from './rows';
 
 const LABEL_COL = '148px';
@@ -36,7 +35,6 @@ export function ComparisonTable({
   onSelectListing,
   layoutMode,
 }: ComparisonTableProps) {
-  const recommendedId = recommendedListingId(listings);
   const isMobile = layoutMode === 'mobile';
 
   function renderCell(cell: CompareCell, listing: Listing) {
@@ -97,16 +95,6 @@ export function ComparisonTable({
           } as React.CSSProperties
         }
       >
-        <div className="sticky left-0 z-10 bg-white" />
-        {listings.map((listing) => (
-          <div key={listing.listingId} className="flex h-6 items-end px-3">
-            {listing.listingId === recommendedId && (
-              <span className="rounded-[2px] bg-ink px-1.5 py-0.5 text-caption font-medium leading-none text-white">
-                Recommended
-              </span>
-            )}
-          </div>
-        ))}
         {COMPARE_ROWS.map((row) => [
           <div
             key={`${row.key}-label`}

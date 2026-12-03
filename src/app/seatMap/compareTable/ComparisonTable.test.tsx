@@ -66,13 +66,20 @@ describe('ComparisonTable', () => {
     for (const label of SECTION_LABELS) expect(html).toContain(`>${label}<`);
   });
 
-  it('badges the recommended column and only that one', () => {
-    const html = renderToStaticMarkup(<ComparisonTable {...props(3)} />);
-    expect(html.match(/Recommended/g)).toHaveLength(1);
+  it('carries no Recommended badge', () => {
+    for (const count of [1, 3, 5]) {
+      expect(renderToStaticMarkup(<ComparisonTable {...props(count)} />)).not.toContain('Recommended');
+    }
   });
 
-  it('shows no badge for a single saved listing', () => {
-    expect(renderToStaticMarkup(<ComparisonTable {...props(1)} />)).not.toContain('Recommended');
+  it('starts at the first attribute row, flush with the header above it', () => {
+    const html = renderToStaticMarkup(<ComparisonTable {...props(3)} />);
+    const firstLabel = COMPARE_ROWS[0]!.label;
+    // Nothing renders between the grid's opening tag and the first label cell, so the
+    // table meets the sticky header with no spacer row in between.
+    const gridEnd = html.indexOf('grid-template-columns');
+    const between = html.slice(gridEnd, html.indexOf(`>${firstLabel}<`));
+    expect(between).not.toContain('h-6');
   });
 
   it('prints the fees qualifier beside the price', () => {
