@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { SelectionState } from '../model/types';
 import { type Detent, detentAfterMapSelection, resolveDetent } from './detents';
 
 export interface ListingsDrawerState {
   detent: Detent;
+  /**
+   * The selection the rail's contents were built from, frozen when the drawer
+   * entered the `cards` detent.
+   *
+   * The rail must not narrow itself. Scrolling it moves the map's selection, and
+   * if the rail's contents were computed from the live selection, one swipe
+   * would narrow the rail to the single card just scrolled to.
+   */
+  railSelection: SelectionState | null;
+  captureRailSelection: (selection: SelectionState) => void;
   /** The rail card currently expanded into ticket detail, if any. */
   expandedListingId: string | null;
   setDetent: (detent: Detent) => void;
@@ -28,6 +39,12 @@ export function useListingsDrawer({ enabled }: { enabled: boolean }): ListingsDr
   // `default` is today's split, so model D opens looking exactly like model A.
   const [detent, setDetentState] = useState<Detent>('default');
   const [expandedListingId, setExpandedListingId] = useState<string | null>(null);
+  const [railSelection, setRailSelection] = useState<SelectionState | null>(null);
+
+  const captureRailSelection = useCallback(
+    (selection: SelectionState) => setRailSelection(selection),
+    [],
+  );
 
   const collapse = useCallback(() => setExpandedListingId(null), []);
 
@@ -55,11 +72,14 @@ export function useListingsDrawer({ enabled }: { enabled: boolean }): ListingsDr
     if (!enabled) {
       setDetentState('default');
       setExpandedListingId(null);
+      setRailSelection(null);
     }
   }, [enabled]);
 
   return {
     detent,
+    railSelection,
+    captureRailSelection,
     expandedListingId,
     setDetent,
     settleDrag,

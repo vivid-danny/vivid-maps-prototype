@@ -293,6 +293,7 @@ export function useSeatMapPrototypeViewState({
     currentScale,
     showControls,
     viewMode,
+    setViewMode,
     listings,
     selectedListing,
     listingsBySection,

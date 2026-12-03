@@ -47,6 +47,11 @@ export function useComparison(listings: Listing[], closeWhenEmpty = true) {
     setIsComparisonOpen(false);
   }, []);
 
+  /** Clears the set but leaves the surface open — model D's empty state. */
+  const clearComparedListings = useCallback(() => {
+    setComparedIds([]);
+  }, []);
+
   const openComparison = useCallback(() => setIsComparisonOpen(true), []);
   const closeComparison = useCallback(() => setIsComparisonOpen(false), []);
 
@@ -69,6 +74,7 @@ export function useComparison(listings: Listing[], closeWhenEmpty = true) {
     handleToggleCompare,
     handleRemoveFromComparison,
     clearComparison,
+    clearComparedListings,
     openComparison,
     closeComparison,
   };

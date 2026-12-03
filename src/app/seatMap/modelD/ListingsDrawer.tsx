@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import type { Detent } from './detents';
 import type { ListingsDrawerState } from './useListingsDrawer';
+import { RAIL_STRIP_HEIGHT, sheetTop } from './sheetTop';
 
 export interface ListingsDrawerProps {
   drawer: ListingsDrawerState;
@@ -34,13 +34,6 @@ export interface ListingsDrawerProps {
  *   in `styles/index.css`.
  */
 
-/** Sheet top offset per detent. `cards` leaves only the rail over a full map. */
-function sheetTop(detent: Detent, mapHeight: string): string {
-  if (detent === 'full') return '0px';
-  if (detent === 'default') return mapHeight;
-  return 'calc(100% - 140px)';
-}
-
 export function ListingsDrawer({
   drawer,
   listingsPanel,
@@ -67,8 +60,8 @@ export function ListingsDrawer({
   return (
     <motion.div
       className="absolute inset-x-0 bottom-0 z-[40] flex flex-col"
-      style={{ top: sheetTop(detent, mapHeight) }}
-      animate={{ top: sheetTop(detent, mapHeight) }}
+      style={{ top: sheetTop(detent, mapHeight, isExpanded) }}
+      animate={{ top: sheetTop(detent, mapHeight, isExpanded) }}
       transition={
         prefersReducedMotion
           ? { duration: 0 }
@@ -95,8 +88,31 @@ export function ListingsDrawer({
       <div className={`shrink-0 px-3 pb-3 ${isCards ? '' : 'bg-white'}`}>{filterChips}</div>
 
       {isCards ? (
-        <div className="min-h-0 flex-1">
-          {isExpanded ? <div className="h-full">{expanded}</div> : rail}
+        /* The rail stays mounted under an expanded card rather than being
+           swapped out for it: the card grows out of the rail, and unmounting the
+           rail would lose the scroll position the buyer swiped to. */
+        <div className="relative min-h-0 flex-1">
+          <div
+            className="absolute inset-x-0 top-0"
+            style={{ height: RAIL_STRIP_HEIGHT - 60 }}
+            aria-hidden={isExpanded}
+          >
+            {rail}
+          </div>
+          {isExpanded && (
+            <motion.div
+              className="absolute inset-0"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { type: 'tween', duration: 0.22, ease: [0.4, 0, 0.2, 1] }
+              }
+            >
+              {expanded}
+            </motion.div>
+          )}
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-hidden bg-white px-3">{listingsPanel}</div>

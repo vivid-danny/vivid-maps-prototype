@@ -4,6 +4,7 @@ import {
   getPriceStats,
   MAX_COMPARISON,
   closesComparisonWhenEmpty,
+  closesComparisonOnClearAll,
   showsCompareChip,
   reconcileComparison,
   removeFromComparison,
@@ -172,5 +173,21 @@ describe('closesComparisonWhenEmpty', () => {
    */
   it('leaves model D\'s surface open when empty', () => {
     expect(closesComparisonWhenEmpty('d')).toBe(false);
+  });
+});
+
+describe('closesComparisonOnClearAll', () => {
+  /** Model A's chip disappears at zero, so an emptied tray has to close. */
+  it('closes model A on clear all', () => {
+    expect(closesComparisonOnClearAll('a')).toBe(true);
+  });
+
+  /**
+   * Model D keeps the surface open on its empty state. Closing here would make
+   * that empty state unreachable by the most obvious route to it — which is the
+   * whole reason `closesComparisonWhenEmpty('d')` is false.
+   */
+  it('keeps model D open on clear all', () => {
+    expect(closesComparisonOnClearAll('d')).toBe(false);
   });
 });

@@ -89,3 +89,14 @@ export function showsCompareChip(model: ComparisonModel, comparedCount: number):
 export function closesComparisonWhenEmpty(model: ComparisonModel): boolean {
   return model !== 'd';
 }
+
+/**
+ * Whether "Clear all" should also close the surface.
+ *
+ * The same split as `closesComparisonWhenEmpty`, and for the same reason: under
+ * model D the empty state is a destination, so clearing lands on it rather than
+ * dismissing the surface the buyer just opened.
+ */
+export function closesComparisonOnClearAll(model: ComparisonModel): boolean {
+  return model !== 'd';
+}

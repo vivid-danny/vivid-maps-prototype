@@ -35,6 +35,7 @@ import { DecisionPanel } from '../decisionTree/DecisionPanel';
 import { DecisionSheet } from '../decisionTree/DecisionSheet';
 import { rankIndexByListingId, rankListings } from '../decisionTree/ranking';
 import type { ComparisonModel } from '../decisionTree/types';
+import { EMPTY_SELECTION } from '../model/types';
 import type { Listing, Perk, SeatColors, SelectionState, SortBy } from '../model/types';
 
 type DetailPhase = 'closed' | 'entering' | 'open' | 'exiting';
@@ -378,11 +379,24 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
    * question on the filter callbacks. `EMPTY_SELECTION` (a tap on empty canvas)
    * is a deselect, not a focus, so it leaves the detent alone.
    */
+  // Freeze what the rail shows at the moment the drawer reaches `cards`. Keyed on
+  // the detent alone: re-running on selection would reintroduce the narrowing
+  // this exists to prevent.
+  const captureRailSelection = drawer.captureRailSelection;
+  useEffect(() => {
+    if (!(isModelD && isMobile)) return;
+    if (drawer.detent === 'cards') captureRailSelection(viewState.selection);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawer.detent, isModelD, isMobile, captureRailSelection]);
+
   // The rail is a sibling of the vertical list, so it needs the same section/row
   // narrowing and sort the list applies — see `railListings`.
   const modelDRailListings = useMemo(
-    () => (isModelD && isMobile ? railListings(viewState.listings, viewState.selection, sortBy) : []),
-    [isModelD, isMobile, viewState.listings, viewState.selection, sortBy],
+    () =>
+      isModelD && isMobile
+        ? railListings(viewState.listings, drawer.railSelection ?? EMPTY_SELECTION, sortBy)
+        : [],
+    [isModelD, isMobile, viewState.listings, drawer.railSelection, sortBy],
   );
 
   const modelDExpandedListing = useMemo(
@@ -395,10 +409,39 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
 
   const handleMapSelect = useCallback(
     (selection: SelectionState) => {
-      if (isModelD && isMobile && selection.sectionId) drawer.focusFromMap();
+      const focusesRail = isModelD && isMobile && !!selection.sectionId;
+      if (focusesRail) drawer.focusFromMap();
       viewState.handleSelect(selection);
+      // `handleSelect` sets viewMode 'detail' whenever the selection resolves a
+      // listing — which a pin does at seat zoom. Under model D that page must
+      // not open: the rail is the answer. Suppressing only the overlay is not
+      // enough, because its own animationend handler is what advances the phase
+      // machine; without it the page stays dimmed at `detail-underlay--entering`
+      // and the overlay springs up the moment the drawer leaves `cards`.
+      if (focusesRail) viewState.setViewMode('listings');
     },
     [isModelD, isMobile, drawer, viewState],
+  );
+
+  /**
+   * The rail reporting which card came to rest in the center.
+   *
+   * Goes through `handleSelect` so the camera pans to the card — `setSelection`
+   * alone only repaints the pin, and panning is what makes a rail over the map
+   * worth having. `viewMode` goes straight back to `listings` for the same
+   * reason `handleMapSelect` does it.
+   */
+  const handleRailCenter = useCallback(
+    (listing: Listing) => {
+      viewState.handleSelect({
+        sectionId: listing.sectionId,
+        rowId: listing.rowId,
+        listingId: listing.listingId,
+        seatIds: listing.seatIds,
+      });
+      viewState.setViewMode('listings');
+    },
+    [viewState],
   );
 
   const handleToggleCompareFromDetail = useCallback(() => {
@@ -780,12 +823,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                   listings={modelDRailListings}
                   zoneColorBySectionId={zoneColorBySectionId}
                   selectedListingId={viewState.selection.listingId}
-                  onCenterListing={(listing) => viewState.setSelection({
-                    sectionId: listing.sectionId,
-                    rowId: listing.rowId,
-                    listingId: listing.listingId,
-                    seatIds: listing.seatIds,
-                  })}
+                  onCenterListing={handleRailCenter}
                   onExpand={drawer.expand}
                   hasActiveFilters={viewState.hasActiveFilters}
                   onClearFilters={clearFilters}
@@ -931,7 +969,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
             zoneColorBySectionId={zoneColorBySectionId}
             layoutMode={layoutMode}
             onClose={comparison.closeComparison}
-            onClearAll={comparison.clearComparison}
+            onClearAll={comparison.clearComparedListings}
             onRemove={comparison.handleRemoveFromComparison}
             onView={handleViewFromComparison}
           />
@@ -942,7 +980,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
             zoneColorBySectionId={zoneColorBySectionId}
             layoutMode={layoutMode}
             onClose={comparison.closeComparison}
-            onClearAll={comparison.clearComparison}
+            onClearAll={comparison.clearComparedListings}
             onRemove={comparison.handleRemoveFromComparison}
             onView={handleViewFromComparison}
           />
