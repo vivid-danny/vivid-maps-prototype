@@ -8,7 +8,7 @@ interface TicketDetailHeaderProps {
   sectionLabel: string;
   layoutMode: LayoutMode;
   onBack: () => void;
-  /** Model A's add-to-tray affordance. Hidden under model B and off. */
+  /** Models A and C's save-to-compare affordance. Hidden under model B and off. */
   showCompare?: boolean;
   isCompared: boolean;
   comparedCount: number;

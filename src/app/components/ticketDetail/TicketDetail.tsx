@@ -16,7 +16,7 @@ interface TicketDetailProps {
   onBack: () => void;
   /** Returns to the list with this listing's section selected. */
   onSeeAllInSection?: () => void;
-  /** Model A's add-to-tray affordance. Hidden under model B and off. */
+  /** Models A and C's save-to-compare affordance. Hidden under model B and off. */
   showCompare?: boolean;
   isCompared: boolean;
   comparedCount: number;

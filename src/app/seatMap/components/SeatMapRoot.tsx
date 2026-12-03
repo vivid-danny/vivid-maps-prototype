@@ -9,6 +9,11 @@ import { FilterSheet } from '../../components/chrome/FilterSheet';
 import { Icon } from '../../components/chrome/Icon';
 import { TicketDetail } from '../../components/ticketDetail/TicketDetail';
 import { ComparisonView } from '../../components/comparison/ComparisonView';
+import { CompareShell } from '../compareTable/CompareShell';
+import { ComparisonTable } from '../compareTable/ComparisonTable';
+import { DetailSheet } from '../compareTable/DetailSheet';
+import { SaveSnackbar } from '../compareTable/SaveSnackbar';
+import { useSaveSnackbar } from '../compareTable/useSaveSnackbar';
 import { createDefaultSeatMapConfig } from '../config/defaults';
 import { getDealColor, getZoneColor, THEMES } from '../config/themes';
 import { useSeatMapConfig } from '../state/useSeatMapConfig';
@@ -47,6 +52,7 @@ interface SeatMapRootProps {
 export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMapRootProps) {
   const mapDef = MAP_REGISTRY[0]!;
   const isModelA = comparisonModel === 'a';
+  const isModelC = comparisonModel === 'c';
 
   const mapInstanceRef = useRef<MaplibreMap | null>(null);
   const isResettingRef = useRef(false);
@@ -159,7 +165,10 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
     navigateFn,
     decisionPredicates: decision.predicates,
   });
-  const comparison = useComparison(viewState.listings);
+  // Model C reconciles against the unfiltered set so a saved column survives the
+  // buyer narrowing filters; A and B drop a compared listing that filters out.
+  const comparison = useComparison(isModelC ? model.listings : viewState.listings);
+  const { snackbar, notifySaved, dismiss: dismissSnackbar } = useSaveSnackbar();
 
   /**
    * An active question supplies the ordering, so the panel's sort control steps
@@ -324,43 +333,95 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
   }, [hasActiveSelection, isMobile]);
 
   // --- Detail panel slide transition ---
-  const isDetailOpen = viewState.viewMode === 'detail' && !!viewState.selectedListing;
+  // Model C keeps saved listings the filters exclude, but the shared view state clears any
+  // selection that is not in the filtered list, so such a listing cannot be opened through
+  // `selection`. The root holds it here instead and shows its detail directly.
+  const [pinnedListing, setPinnedListing] = useState<Listing | null>(null);
+  // The pin wins over a selection that is already open, so choosing a filtered-out column
+  // from inside another listing's detail switches to it. Leaving `selection` alone is what
+  // keeps the `[viewState.selection]` effect from clearing the pin.
+  const hasPin = isModelC && !!pinnedListing;
+  const selectedListing = hasPin ? pinnedListing : viewState.selectedListing;
+  const isDetailOpen = hasPin || (!!viewState.selectedListing && viewState.viewMode === 'detail');
   const [detailPhase, setDetailPhase] = useState<DetailPhase>('closed');
   const lastListingRef = useRef<Listing | null>(null);
+  const sheetClosingRef = useRef(false);
+  // Read inside the phase effect without making it re-run (and replay the enter) on a breakpoint change.
+  const isMobileRef = useRef(isMobile);
+  isMobileRef.current = isMobile;
 
-  if (viewState.selectedListing) {
-    lastListingRef.current = viewState.selectedListing;
+  if (selectedListing) {
+    lastListingRef.current = selectedListing;
   }
 
   useEffect(() => {
     if (isDetailOpen) {
+      sheetClosingRef.current = false;
       setDetailPhase('entering');
     } else {
       setDetailPhase((prev) => {
+        // Model C: a close the sheet did not start itself (map tap, "see all in
+        // section") has no slide-out coming to report completion, so end it here.
+        if (isModelC && isMobileRef.current && !sheetClosingRef.current) return 'closed';
         if (prev === 'open') return 'exiting';
         if (prev === 'entering') return 'closed'; // interrupted mid-enter: instant close
         return prev;
       });
     }
-  }, [isDetailOpen]);
+  }, [isDetailOpen, isModelC]);
 
+  // Models A and B advance the phase off the panel's CSS `animationend`. Model C uses
+  // the same phase lifecycle but not the CSS animation: DetailSheet is driven by motion
+  // values, so it reports completion through `onAnimationComplete` instead.
   const handleDetailAnimationEnd = (e: React.AnimationEvent) => {
     if (e.target !== e.currentTarget) return; // block bubbled events from inner content
     if (detailPhase === 'entering') setDetailPhase('open');
     if (detailPhase === 'exiting') setDetailPhase('closed');
   };
 
+  // Model C: where the sheet last settled, so the page behind only recedes at expanded.
+  const [sheetSnap, setSheetSnap] = useState<'peek' | 'expanded'>('peek');
+  // Model C fades the page back with a transition (`--sheet` carries it, `--sheet-expanded`
+  // the recede); A and B keep the keyframed phase classes.
+  const detailUnderlayClass = isModelC
+    ? `detail-underlay--sheet${sheetSnap === 'expanded' && detailPhase !== 'exiting' ? ' detail-underlay--sheet-expanded' : ''}`
+    : `detail-underlay--${detailPhase}`;
+
+  const handleSheetAnimationComplete = () => {
+    if (detailPhase === 'entering') setDetailPhase('open');
+    if (detailPhase === 'exiting') setDetailPhase('closed');
+    // Only when the sheet finishes opening or closing; a peek/expanded drag must not
+    // resize the canvas.
+    mapInstanceRef.current?.resize();
+  };
+
+  useEffect(() => {
+    if (detailPhase === 'closed') setSheetSnap('peek');
+  }, [detailPhase]);
+
   const showDetailOverlay = detailPhase !== 'closed';
-  const detailListing = viewState.selectedListing || lastListingRef.current;
+  const detailListing = selectedListing || lastListingRef.current;
+
+  // Model C's sheet quantity: seeded from the filter, but changing it does not refilter.
+  const [sheetQuantity, setSheetQuantity] = useState(viewState.quantityFilter);
+  useEffect(() => {
+    if (isModelC) setSheetQuantity(viewState.quantityFilter);
+  }, [isModelC, detailListing?.listingId, viewState.quantityFilter]);
 
   // --- Comparison ---
   const detailListingId = detailListing?.listingId ?? null;
   const { handleToggleCompare, closeComparison } = comparison;
   const { handleSelectFromPanel } = viewState;
 
+  const { isCompared, isComparisonFull, comparedCount } = comparison;
   const handleToggleCompareFromDetail = useCallback(() => {
-    if (detailListingId) handleToggleCompare(detailListingId);
-  }, [detailListingId, handleToggleCompare]);
+    if (!detailListingId) return;
+    // Toast only when this toggle adds; removing, or a full comparison, raises nothing.
+    if (isModelC && !isCompared(detailListingId) && !isComparisonFull) {
+      notifySaved(comparedCount + 1);
+    }
+    handleToggleCompare(detailListingId);
+  }, [detailListingId, handleToggleCompare, isModelC, isCompared, isComparisonFull, comparedCount, notifySaved]);
 
   // The detail's "See all tickets in this section" link: back to the list, with
   // the whole section selected rather than the single listing.
@@ -375,11 +436,26 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
   // Jump from the comparison view into a listing's detail page.
   const handleViewFromComparison = useCallback((listing: Listing) => {
     closeComparison();
+    // A saved listing the filters exclude is not selectable (see `pinnedListing`).
+    if (isModelC && !viewState.listings.some((l) => l.listingId === listing.listingId)) {
+      setPinnedListing(listing);
+      return;
+    }
     // handleSelectFromPanel toggles back to the list when the listing is already
     // open — skip it so "View" never closes the detail you're looking at.
     if (viewState.selection.listingId === listing.listingId && viewState.viewMode === 'detail') return;
     handleSelectFromPanel(listing);
-  }, [closeComparison, handleSelectFromPanel, viewState.selection.listingId, viewState.viewMode]);
+  }, [closeComparison, handleSelectFromPanel, isModelC, viewState.listings, viewState.selection.listingId, viewState.viewMode]);
+
+  // Any selection change, or leaving the detail, drops the pinned listing.
+  const { handleBackToListings } = viewState;
+  const handleBackFromDetail = useCallback(() => {
+    setPinnedListing(null);
+    handleBackToListings();
+  }, [handleBackToListings]);
+  useEffect(() => {
+    setPinnedListing(null);
+  }, [viewState.selection]);
 
   // Freeze panel selection during detail entry to prevent flash
   const panelSelectionRef = useRef<SelectionState>(viewState.selection);
@@ -397,6 +473,49 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
       aria-label="Loading venue map"
     />
   );
+
+  /**
+   * The mobile filter row, built once and mounted in one of two places.
+   *
+   * A, B and off keep it directly above the listings panel, where it has always
+   * been. Model C lifts it to just under the event header, above the map: C's
+   * detail arrives as a sheet over the bottom of the page, so a filter row down
+   * there is covered the moment a listing is opened. Above the map it survives
+   * the sheet.
+   *
+   * One constant rather than two call sites — the prop list is long enough that
+   * a second copy would drift the next time a filter is added.
+   */
+  const mobileFilterChips = isMobile ? (
+    <div className="shrink-0 flex flex-col gap-3 px-3 pt-3 pb-3">
+      <FilterChips
+        variant="mobile"
+        quantityFilter={viewState.quantityFilter}
+        onQuantityFilterChange={setQuantityFilter}
+        onOpenFilters={() => setIsFilterSheetOpen(true)}
+        isFiltersOpen={isFilterSheetOpen}
+        comparedCount={comparison.comparedCount}
+        onOpenComparison={comparison.openComparison}
+        comparisonModel={comparisonModel}
+        isDecisionPanelOpen={decision.isPanelOpen}
+        onToggleDecisionPanel={decision.togglePanel}
+        isDecisionActive={decision.hasActiveQuestion}
+        decisionMatchCount={viewState.listings.length}
+        availablePerks={viewState.availablePerks}
+        perkFilter={viewState.perkFilter}
+        onTogglePerk={togglePerk}
+        availableZones={viewState.availableZones}
+        zoneFilter={viewState.zoneFilter}
+        onToggleZone={toggleZone}
+        maxPrice={viewState.maxPrice}
+        onMaxPriceChange={setMaxPrice}
+        minDealScore={viewState.minDealScore}
+        onMinDealScoreChange={setMinDealScore}
+        priceFilterCount={viewState.priceFilterCount}
+        onOpenZones={() => setIsZoneSheetOpen(true)}
+      />
+    </div>
+  ) : null;
 
   return (
     <div className="size-full flex flex-col">
@@ -419,7 +538,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
         <div
           className={`flex ${
             isMobile
-              ? `flex-col bg-white w-full h-full overflow-hidden relative detail-underlay--${detailPhase}`
+              ? `flex-col bg-white w-full h-full overflow-hidden relative ${detailUnderlayClass}`
               : 'flex-row w-full h-full overflow-hidden'
           }`}
         >
@@ -499,8 +618,8 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                         eventInfo={model.eventInfo}
                         layoutMode={layoutMode}
                         initialQuantity={viewState.quantityFilter}
-                        onBack={viewState.handleBackToListings}
-                        showCompare={isModelA}
+                        onBack={handleBackFromDetail}
+                        showCompare={isModelA || isModelC}
                         isCompared={!!detailListingId && comparison.isCompared(detailListingId)}
                         comparedCount={comparison.comparedCount}
                         isComparisonFull={comparison.isComparisonFull}
@@ -515,10 +634,12 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
             </div>
           )}
 
-          {/* Mobile: event info header */}
+          {/* Mobile: event info header, and — under model C only — the filter row,
+              lifted above the map so the detail sheet can't cover it. */}
           {isMobile && (
             <div className="shrink-0">
               <EventDetails eventInfo={model.eventInfo} variant="mobile" />
+              {isModelC && mobileFilterChips}
             </div>
           )}
 
@@ -618,35 +739,9 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
           {/* Mobile: filters + listings panel */}
           {isMobile && (
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-white">
-              <div className="shrink-0 flex flex-col gap-3 px-3 pt-3 pb-3">
-                <FilterChips
-                  variant="mobile"
-                  quantityFilter={viewState.quantityFilter}
-                  onQuantityFilterChange={setQuantityFilter}
-                  onOpenFilters={() => setIsFilterSheetOpen(true)}
-                  isFiltersOpen={isFilterSheetOpen}
-                  comparedCount={comparison.comparedCount}
-                  onOpenComparison={comparison.openComparison}
-                  comparisonModel={comparisonModel}
-                  isDecisionPanelOpen={decision.isPanelOpen}
-                  onToggleDecisionPanel={decision.togglePanel}
-                  isDecisionActive={decision.hasActiveQuestion}
-                  decisionMatchCount={viewState.listings.length}
-                  availablePerks={viewState.availablePerks}
-                  perkFilter={viewState.perkFilter}
-                  onTogglePerk={togglePerk}
-                  availableZones={viewState.availableZones}
-                  zoneFilter={viewState.zoneFilter}
-                  onToggleZone={toggleZone}
-                  maxPrice={viewState.maxPrice}
-                  onMaxPriceChange={setMaxPrice}
-                  minDealScore={viewState.minDealScore}
-                  onMinDealScoreChange={setMinDealScore}
-                  priceFilterCount={viewState.priceFilterCount}
-                  onOpenZones={() => setIsZoneSheetOpen(true)}
-                />
-              </div>
-              <div className="flex-1 min-h-0 relative overflow-hidden px-3">
+              {/* Model C mounts this above the map instead — see `mobileFilterChips`. */}
+              {!isModelC && mobileFilterChips}
+              <div className={`flex-1 min-h-0 relative overflow-hidden px-3 ${isModelC ? 'pt-3' : ''}`}>
                 <ListingsPanel
                   className="w-full h-full bg-white"
                   {...decisionPanelProps}
@@ -673,7 +768,32 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
         {/* Mobile: detail overlay — covers full viewport (map + listings). It is a
             sibling of the page rather than a child, so the page can scale back
             underneath it without dragging the detail along. */}
-        {isMobile && showDetailOverlay && detailListing && (
+        {isMobile && showDetailOverlay && detailListing && (isModelC ? (
+            // The sheet sizes itself from the viewport, so its parent only has to be
+            // positioned and clip overflow. Pointer events pass through to the map above
+            // the sheet at peek; the sheet opts back in.
+            <div className="pointer-events-none absolute inset-0 z-[60] overflow-hidden [&>*]:pointer-events-auto">
+              <DetailSheet
+                key={detailListing.listingId}
+                listing={detailListing}
+                eventInfo={model.eventInfo}
+                quantity={sheetQuantity}
+                onQuantityChange={setSheetQuantity}
+                isSaved={!!detailListingId && comparison.isCompared(detailListingId)}
+                isAtCapacity={comparison.isComparisonFull}
+                onToggleSave={handleToggleCompareFromDetail}
+                // Starts the close but must not unmount: the sheet animates out after
+                // calling this, and `onAnimationComplete` is what ends the phase.
+                onClose={() => {
+                  sheetClosingRef.current = true;
+                  handleBackFromDetail();
+                }}
+                onSeeAllInSection={handleSeeAllInSection}
+                onSnapChange={setSheetSnap}
+                onAnimationComplete={handleSheetAnimationComplete}
+              />
+            </div>
+          ) : (
             <div
               className={`absolute inset-0 z-[60] detail-panel--${detailPhase}`}
               onAnimationEnd={handleDetailAnimationEnd}
@@ -688,8 +808,8 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                   eventInfo={model.eventInfo}
                   layoutMode={layoutMode}
                   initialQuantity={viewState.quantityFilter}
-                  onBack={viewState.handleBackToListings}
-                  showCompare={isModelA}
+                  onBack={handleBackFromDetail}
+                  showCompare={isModelA || isModelC}
                   isCompared={!!detailListingId && comparison.isCompared(detailListingId)}
                   comparedCount={comparison.comparedCount}
                   isComparisonFull={comparison.isComparisonFull}
@@ -699,7 +819,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                 />
               </div>
             </div>
-          )}
+          ))}
         </div>
       </div>
 
@@ -773,6 +893,37 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
         onRemove={comparison.handleRemoveFromComparison}
         onView={handleViewFromComparison}
       />
+
+      <CompareShell
+        isOpen={isModelC && comparison.isComparisonOpen}
+        layoutMode={layoutMode}
+        savedCount={comparison.comparedCount}
+        onClearAll={comparison.clearComparison}
+        onClose={comparison.closeComparison}
+      >
+        <ComparisonTable
+          listings={comparison.comparedListings}
+          eventDate={model.eventInfo.eventDate}
+          sectionCenters={sectionCenters}
+          zoneColorBySectionId={zoneColorBySectionId}
+          layoutMode={layoutMode}
+          onSelectListing={handleViewFromComparison}
+        />
+      </CompareShell>
+
+      {/* z-[70] sits under the z-[80] compare surface, so a toast raised while the
+          table is open would be hidden; saving happens from the detail anyway. */}
+      {isModelC && !comparison.isComparisonOpen && (
+        <SaveSnackbar
+          snackbar={snackbar}
+          onAction={() => {
+            dismissSnackbar();
+            comparison.openComparison();
+          }}
+          onDismiss={dismissSnackbar}
+          className={isMobile ? 'bottom-24' : 'bottom-6'}
+        />
+      )}
     </div>
   );
 }

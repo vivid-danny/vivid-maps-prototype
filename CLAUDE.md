@@ -33,7 +33,8 @@ like a bad import rather than an uninstalled package.
 ## Architecture Notes
 
 - Which prototype is live comes from the pathname, resolved in `src/app/routes.ts`:
-  `/` and `/model-a` are comparison model A, `/model-b` is the decision tree, `/off` has no
+  `/` and `/model-a` are comparison model A, `/model-b` is the decision tree, `/model-c` is
+  the compare table, `/off` has no
   comparison affordances, and `/zones` is the zone-inventory prototype. Unrecognized paths
   fall through to model A. `?prototype=zones` still works as an alias.
 - The active comparison model deliberately does **not** live in `SeatMapConfig` and never
@@ -108,6 +109,7 @@ src/app/routes.ts
 src/app/components/MapLibreVenue.tsx
 src/app/seatMap/components/SeatMapRoot.tsx
 src/app/seatMap/decisionTree/
+src/app/seatMap/compareTable/
 src/app/seatMap/maplibre/
 src/app/seatMap/state/
 src/app/seatMap/mock/
@@ -128,6 +130,20 @@ Model B (`src/app/seatMap/decisionTree/`):
   `recommendationReason` has no caller by design; see [DECISION_REASONS.md](./DECISION_REASONS.md).
 - `useDecisionTree.ts` — selection and the loading beats.
 - `DecisionPanel.tsx` (desktop) / `DecisionSheet.tsx` (mobile) / `DecisionChips.tsx` (shared).
+
+Model C (`src/app/seatMap/compareTable/`):
+
+- `ComparisonTable.tsx` — the spec table: pinned attribute column, one scrolling column per saved
+  listing; `layoutMode` narrows the columns so two show on a phone. Rows come from `rows.ts`
+  (`COMPARE_ROWS`, `compareCell`); `arrivesBy.ts` and `VenueMiniPlan.tsx` feed cells. The table's
+  first attribute row sits flush against the shell's sticky header — there is no spacer row.
+  **There is no Recommended badge.** It was removed, so `recommended.ts` and
+  `recommended.test.ts` are kept but have no caller — model C ranks nothing, and the table is
+  purely a side-by-side read. Do not document a badge, and do not re-add one without asking.
+- `CompareShell.tsx` — the modal (desktop) / sheet (mobile) frame, phase advanced on `animationend`.
+- `DetailSheet.tsx` (+ `DetailSheetHeader.tsx`, `DetailStickyBar.tsx`) — the mobile detail sheet
+  with peek and expanded stops.
+- `SaveSnackbar.tsx` / `useSaveSnackbar.ts` — the save confirmation and its state.
 
 Important MapLibre files:
 
@@ -174,11 +190,25 @@ Important MapLibre files:
 - The hover-intent hook defaults to `0ms` — effectively immediate — for map and listings-panel
   hover, not a 100ms or 200ms delay. It still accepts a per-caller `delayMs` override, but no
   current caller passes one.
-- There are two comparison models, selected by URL path, plus an off state. Model A is the
+- There are three comparison models, selected by URL path, plus an off state. Model A is the
   tray flow: listings are added from the ticket detail page's Compare chip and the tray
   reopens from the compare button in the filter row. Model B is the decision tree: a
   "Find my seats" chip opens a panel of plain-language questions that narrow and re-rank
   both the list and the map. Under model B and off, model A's Compare chip is hidden.
+  Model C is the compare table: listings are saved from the detail (a Compare chip on the
+  photo, a Save button in the mobile sticky bar), a snackbar offers Compare from the second
+  save, and the table opens as a centered modal on desktop and a near-full-height sheet on
+  mobile. C is wired into `SeatMapRoot` behind `isModelC`. Where it departs from A:
+  `useComparison` reconciles against the *unfiltered* `model.listings`, so a saved column
+  survives the buyer narrowing filters (A and B drop it), and opening a filtered-out saved
+  listing from the table *pins* it so the detail can show it; the filter-row chip reads
+  "Compare (n)"; the mobile detail is a draggable `DetailSheet` over the live map rather
+  than a full-screen overlay, with a header row, a sticky Save/Checkout bar and a local
+  quantity (`sheetQuantity`) that does not touch the list's quantity filter; and saving
+  raises a snackbar. `detailPhase` is advanced by the sheet's `onAnimationComplete` on
+  mobile only; desktop model C still uses the CSS `animationend` path like A and B. Saved
+  listings still get model A's compared-pin treatment on the map. Models B and off render
+  no compare chip.
   Do not document `compareEnabled` or `ComparisonRow` — those were removed.
 
 ## Adding A Venue

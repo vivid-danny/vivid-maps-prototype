@@ -22,12 +22,13 @@ interface PrototypeControlsProps {
   onResetConfig: () => void;
 }
 
-const COMPARISON_MODELS: readonly ComparisonModel[] = ['off', 'a', 'b'];
+const COMPARISON_MODELS: readonly ComparisonModel[] = ['off', 'a', 'b', 'c'];
 
 const COMPARISON_MODEL_LABELS: Record<ComparisonModel, string> = {
   off: 'Off',
   a: 'Model A',
   b: 'Model B',
+  c: 'Model C',
 };
 
 function ToggleGroup<T extends string>({

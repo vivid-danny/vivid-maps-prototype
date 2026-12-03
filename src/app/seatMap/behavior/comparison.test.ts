@@ -92,6 +92,12 @@ describe('reconcileComparison', () => {
     const ids: string[] = [];
     expect(reconcileComparison(ids, [createListing('a')])).toBe(ids);
   });
+
+  it('keeps a saved id that is absent from the filtered set but present in the full one', () => {
+    const saved = ['keep'];
+    expect(reconcileComparison(saved, [createListing('keep'), createListing('other')])).toBe(saved);
+    expect(reconcileComparison(saved, [createListing('other')])).toEqual([]);
+  });
 });
 
 describe('resolveComparedListings', () => {
