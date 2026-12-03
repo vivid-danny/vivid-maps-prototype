@@ -381,8 +381,11 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
 
   // Model C: where the sheet last settled, so the page behind only recedes at expanded.
   const [sheetSnap, setSheetSnap] = useState<'peek' | 'expanded'>('peek');
-  const detailUnderlayClass =
-    isModelC && sheetSnap === 'peek' ? '' : `detail-underlay--${detailPhase}`;
+  // Model C fades the page back with a transition (`--sheet` carries it, `--sheet-expanded`
+  // the recede); A and B keep the keyframed phase classes.
+  const detailUnderlayClass = isModelC
+    ? `detail-underlay--sheet${sheetSnap === 'expanded' && detailPhase !== 'exiting' ? ' detail-underlay--sheet-expanded' : ''}`
+    : `detail-underlay--${detailPhase}`;
 
   const handleSheetAnimationComplete = () => {
     if (detailPhase === 'entering') setDetailPhase('open');
@@ -884,6 +887,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
           eventDate={model.eventInfo.eventDate}
           sectionCenters={sectionCenters}
           zoneColorBySectionId={zoneColorBySectionId}
+          layoutMode={layoutMode}
           onSelectListing={handleViewFromComparison}
         />
       </CompareShell>

@@ -58,7 +58,7 @@ interface DetailSheetProps {
   onToggleSave: () => void;
   onClose: () => void;
   onSeeAllInSection?: () => void;
-  /** Fires when a drag settles on a snap point — the root receding depends on it. */
+  /** Fires as a drag starts settling on a snap point (and with `peek` on mount) — the root receding depends on it. */
   onSnapChange: (snap: Snap) => void;
   /** Fires when the open or close animation finishes, advancing `detailPhase`. */
   onAnimationComplete: () => void;
@@ -70,8 +70,9 @@ interface DetailSheetProps {
  * Position is a `y` translate on a fixed-height (expanded) element anchored to the
  * bottom, so the map stays visible above it and nothing re-lays out while dragging.
  * Only the handle and header row start a drag; the content below scrolls on its own
- * and the map keeps its pinch and pan. The sticky bar counter-translates so it stays
- * at the visible bottom while the sheet sits at peek. The sheet never touches the
+ * and the map keeps its pinch and pan. The sticky bar counter-translates across the
+ * peek-to-expanded range only, so it stays at the visible bottom while the sheet sits at
+ * peek and travels with the sheet everywhere else. The sheet never touches the
  * map: resizing the canvas is the root's job, off `onAnimationComplete`.
  */
 export function DetailSheet({
@@ -94,15 +95,22 @@ export function DetailSheet({
   const sheetHeight = viewportHeight * SHEET_SNAP.expanded;
   const peekY = viewportHeight * (SHEET_SNAP.expanded - SHEET_SNAP.peek);
   const y = useMotionValue(sheetHeight);
-  const stickyBarY = useTransform(y, (v) => -v);
 
   // Latest values for callbacks that outlive a render (animation completions).
   const latest = useRef({ snap, sheetHeight, peekY, onSnapChange, onAnimationComplete, onClose });
   latest.current = { snap, sheetHeight, peekY, onSnapChange, onAnimationComplete, onClose };
+
+  // Cancels the sheet's travel only across peek -> expanded, so the bar rides with the
+  // sheet while it opens, closes or is dragged away. `peekY` is read through the ref so
+  // a viewport change is picked up without rebuilding the transform.
+  const stickyBarY = useTransform(y, (v) => -Math.min(v, latest.current.peekY));
   const isClosing = useRef(false);
 
   // Open: slide up from below to peek. Strict Mode cleanup stops it; a rerun restarts it.
   useEffect(() => {
+    // A fresh mount always opens at peek; the root's snap may still say expanded when
+    // this sheet replaces another one (keyed per listing) without a close in between.
+    latest.current.onSnapChange('peek');
     const opening = animate(y, latest.current.peekY, {
       ...SETTLE,
       onComplete: () => latest.current.onAnimationComplete(),
@@ -136,12 +144,10 @@ export function DetailSheet({
     (target: Snap) => {
       const changed = target !== latest.current.snap;
       setSnap(target);
-      animate(y, target === 'expanded' ? 0 : latest.current.peekY, {
-        ...SETTLE,
-        onComplete: () => {
-          if (changed) latest.current.onSnapChange(target);
-        },
-      });
+      // Reported at the start of the settle, not its end, so the page behind recedes
+      // (or returns) while the sheet is still moving instead of snapping afterwards.
+      if (changed) latest.current.onSnapChange(target);
+      animate(y, target === 'expanded' ? 0 : latest.current.peekY, SETTLE);
     },
     [y],
   );

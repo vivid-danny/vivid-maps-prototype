@@ -106,6 +106,28 @@
   }
 }
 
+/* Model C's sheet: the page behind steps back only at the expanded stop, and does it
+   with a transition so the recede overlaps the sheet's own movement. */
+.detail-underlay--sheet {
+  transition:
+    transform var(--detail-panel-duration) var(--detail-panel-easing),
+    opacity var(--detail-panel-duration) var(--detail-panel-easing);
+}
+.detail-underlay--sheet-expanded {
+  transform: scale(var(--detail-underlay-scale));
+  opacity: var(--detail-underlay-opacity);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-underlay--sheet {
+    transition: none;
+  }
+  .detail-underlay--sheet-expanded {
+    transform: none;
+    opacity: 1;
+  }
+}
+
 /* ─── Comparison Tray + View ─────────────────────────────────── */
 
 @keyframes compareSheetIn {
@@ -225,6 +247,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* The modal's phase advances on `animationend`, so it is shortened rather than
+     removed: with no animation the event never fires and the modal could not close. */
+  .compare-modal--entering,
+  .compare-modal--exiting {
+    animation-duration: 0.01ms;
+  }
+  .save-snackbar {
+    animation: none;
+  }
   .compare-tray-chip--entering,
   .compare-tray-chip--exiting {
     animation: none;

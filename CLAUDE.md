@@ -131,6 +131,17 @@ Model B (`src/app/seatMap/decisionTree/`):
 - `useDecisionTree.ts` — selection and the loading beats.
 - `DecisionPanel.tsx` (desktop) / `DecisionSheet.tsx` (mobile) / `DecisionChips.tsx` (shared).
 
+Model C (`src/app/seatMap/compareTable/`):
+
+- `ComparisonTable.tsx` — the spec table: pinned attribute column, one scrolling column per saved
+  listing; `layoutMode` narrows the columns so two show on a phone. Rows come from `rows.ts`
+  (`COMPARE_ROWS`, `compareCell`); `recommended.ts` picks the Recommended badge; `arrivesBy.ts`
+  and `VenueMiniPlan.tsx` feed cells.
+- `CompareShell.tsx` — the modal (desktop) / sheet (mobile) frame, phase advanced on `animationend`.
+- `DetailSheet.tsx` (+ `DetailSheetHeader.tsx`, `DetailStickyBar.tsx`) — the mobile detail sheet
+  with peek and expanded stops.
+- `SaveSnackbar.tsx` / `useSaveSnackbar.ts` — the save confirmation and its state.
+
 Important MapLibre files:
 
 - `createStyle.ts`
@@ -184,11 +195,15 @@ Important MapLibre files:
   Model C is the compare table: listings are saved from the detail (a Compare chip on the
   photo, a Save button in the mobile sticky bar), a snackbar offers Compare from the second
   save, and the table opens as a centered modal on desktop and a near-full-height sheet on
-  mobile. C is wired into `SeatMapRoot` behind `isModelC` and differs from A in three ways:
+  mobile. C is wired into `SeatMapRoot` behind `isModelC`. Where it departs from A:
   `useComparison` reconciles against the *unfiltered* `model.listings`, so a saved column
-  survives the buyer narrowing filters (A and B drop it); the mobile detail is a draggable
-  `DetailSheet` over the live map rather than a full-screen overlay; and `detailPhase` is
-  advanced by the sheet's `onAnimationComplete` instead of CSS `onAnimationEnd`. Saved
+  survives the buyer narrowing filters (A and B drop it), and opening a filtered-out saved
+  listing from the table *pins* it so the detail can show it; the filter-row chip reads
+  "Compare (n)"; the mobile detail is a draggable `DetailSheet` over the live map rather
+  than a full-screen overlay, with a header row, a sticky Save/Checkout bar and a local
+  quantity (`sheetQuantity`) that does not touch the list's quantity filter; and saving
+  raises a snackbar. `detailPhase` is advanced by the sheet's `onAnimationComplete` on
+  mobile only; desktop model C still uses the CSS `animationend` path like A and B. Saved
   listings still get model A's compared-pin treatment on the map. Models B and off render
   no compare chip.
   Do not document `compareEnabled` or `ComparisonRow` — those were removed.

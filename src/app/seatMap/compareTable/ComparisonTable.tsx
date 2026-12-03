@@ -1,4 +1,4 @@
-import type { Listing } from '../model/types';
+import type { LayoutMode, Listing } from '../model/types';
 import type { SectionManifestEntry } from '../maplibre/useVenueManifest';
 import { DealScorePill } from '../../components/listingRow/DealScorePill';
 import { VenueMiniPlan } from './VenueMiniPlan';
@@ -7,6 +7,10 @@ import { COMPARE_ROWS, compareCell, type CompareCell } from './rows';
 
 const LABEL_COL = '148px';
 const LISTING_COL = '176px';
+// On a phone 96 + 2 x 136 = 368 fits a 375px sheet, so two columns show beside the
+// pinned label; the desktop widths would show one column and a sliver.
+const MOBILE_LABEL_COL = '96px';
+const MOBILE_LISTING_COL = '136px';
 const HAIRLINE = 'border-[#E4E4EE]';
 
 interface ComparisonTableProps {
@@ -16,6 +20,8 @@ interface ComparisonTableProps {
   /** sectionId -> zone color, same map the listings panel uses. */
   zoneColorBySectionId: Map<string, string>;
   onSelectListing: (listing: Listing) => void;
+  /** Narrows the columns on mobile so two listings show at once. Defaults to desktop widths. */
+  layoutMode?: LayoutMode;
 }
 
 /**
@@ -28,8 +34,10 @@ export function ComparisonTable({
   sectionCenters,
   zoneColorBySectionId,
   onSelectListing,
+  layoutMode,
 }: ComparisonTableProps) {
   const recommendedId = recommendedListingId(listings);
+  const isMobile = layoutMode === 'mobile';
 
   function renderCell(cell: CompareCell, listing: Listing) {
     switch (cell.kind) {
@@ -83,8 +91,8 @@ export function ComparisonTable({
         className="grid w-max min-w-full"
         style={
           {
-            '--compare-label-col': LABEL_COL,
-            '--compare-col': LISTING_COL,
+            '--compare-label-col': isMobile ? MOBILE_LABEL_COL : LABEL_COL,
+            '--compare-col': isMobile ? MOBILE_LISTING_COL : LISTING_COL,
             gridTemplateColumns: `var(--compare-label-col) repeat(${listings.length}, var(--compare-col))`,
           } as React.CSSProperties
         }

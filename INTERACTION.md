@@ -606,10 +606,12 @@ Applies to `/model-c` only; models A, B and off are unchanged.
 - Mobile detail is a bottom sheet with two stops, peek (60% of viewport) and expanded (92%). Only the
   handle and header start a drag; content scrolls only at expanded; the map keeps pan and pinch above
   the sheet at peek. A flick (>500px/s) picks the next stop in its direction; a slow release dismisses
-  once pulled 80px below peek.
-- The page behind the sheet is not dimmed or scaled at peek; it recedes (`detail-underlay--*`) at expanded.
+  once pulled 120px below peek (`DISMISS_DISTANCE`).
+- The page behind the sheet is not dimmed or scaled at peek; it recedes at expanded via `detail-underlay--sheet-expanded`, a CSS transition on the panel duration and easing (no transition under reduced motion). The sheet reports the new stop as it starts to settle, so the recede overlaps its movement; it also reverts as a close begins, and a freshly mounted sheet (another listing) reports peek.
 - The map canvas is resized only when the sheet finishes opening or closing, never on a peek/expanded drag.
-- The sticky bar (Save / Checkout) stays at the visible bottom throughout the sheet's travel.
+- The sticky bar (Save / Checkout) counter-translates only across the peek-to-expanded range, so it
+  stays at the visible bottom while the sheet is at peek or moving between stops, and rides with the
+  sheet while it opens, closes or is dragged below peek.
 - Saving: the first save shows a confirmation snackbar; from the second save it offers Compare.
   Un-saving shows nothing. The snackbar is not shown while the compare surface is open.
 - The compare surface is a centered modal (desktop) or a 92vh sheet (mobile). The label column is pinned

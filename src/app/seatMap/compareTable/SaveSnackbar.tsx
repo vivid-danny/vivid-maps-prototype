@@ -36,7 +36,7 @@ export function SaveSnackbar({ snackbar, onAction, onDismiss, className = 'botto
           <button
             type="button"
             onClick={onAction}
-            className="shrink-0 cursor-pointer text-caption font-bold text-[#CE3197] transition-opacity hover:opacity-80"
+            className="h-8 shrink-0 cursor-pointer px-2 text-caption font-bold text-[#CE3197] transition-opacity hover:opacity-80"
           >
             {snackbar.actionLabel}
           </button>

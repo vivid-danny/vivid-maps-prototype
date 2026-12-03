@@ -27,7 +27,6 @@ export function DetailStickyBar({ isSaved, isAtCapacity, onToggleSave, onCheckou
         type="button"
         onClick={onToggleSave}
         disabled={isBlocked}
-        aria-pressed={isSaved}
         title={isBlocked ? `You can compare up to ${MAX_COMPARISON} listings` : undefined}
         className={`${BUTTON} border border-[#CE3197] bg-white text-[#CE3197] ${
           isBlocked ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-[#CE3197]/5'
