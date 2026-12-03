@@ -337,13 +337,18 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
   // selection that is not in the filtered list, so such a listing cannot be opened through
   // `selection`. The root holds it here instead and shows its detail directly.
   const [pinnedListing, setPinnedListing] = useState<Listing | null>(null);
-  const selectedListing = viewState.selectedListing ?? (isModelC ? pinnedListing : null);
-  const isDetailOpen = viewState.selectedListing
-    ? viewState.viewMode === 'detail'
-    : isModelC && !!pinnedListing;
+  // The pin wins over a selection that is already open, so choosing a filtered-out column
+  // from inside another listing's detail switches to it. Leaving `selection` alone is what
+  // keeps the `[viewState.selection]` effect from clearing the pin.
+  const hasPin = isModelC && !!pinnedListing;
+  const selectedListing = hasPin ? pinnedListing : viewState.selectedListing;
+  const isDetailOpen = hasPin || (!!viewState.selectedListing && viewState.viewMode === 'detail');
   const [detailPhase, setDetailPhase] = useState<DetailPhase>('closed');
   const lastListingRef = useRef<Listing | null>(null);
   const sheetClosingRef = useRef(false);
+  // Read inside the phase effect without making it re-run (and replay the enter) on a breakpoint change.
+  const isMobileRef = useRef(isMobile);
+  isMobileRef.current = isMobile;
 
   if (selectedListing) {
     lastListingRef.current = selectedListing;
@@ -357,13 +362,13 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
       setDetailPhase((prev) => {
         // Model C: a close the sheet did not start itself (map tap, "see all in
         // section") has no slide-out coming to report completion, so end it here.
-        if (isModelC && isMobile && !sheetClosingRef.current) return 'closed';
+        if (isModelC && isMobileRef.current && !sheetClosingRef.current) return 'closed';
         if (prev === 'open') return 'exiting';
         if (prev === 'entering') return 'closed'; // interrupted mid-enter: instant close
         return prev;
       });
     }
-  }, [isDetailOpen, isModelC, isMobile]);
+  }, [isDetailOpen, isModelC]);
 
   // Models A and B advance the phase off the panel's CSS `animationend`. Model C uses
   // the same phase lifecycle but not the CSS animation: DetailSheet is driven by motion
