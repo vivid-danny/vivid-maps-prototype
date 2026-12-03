@@ -598,3 +598,23 @@ Visible result:
 - preserve section context when backing out of detail
 - preserve rows-without-inventory visibility as unavailable, not hidden
 - preserve immediate row/seat availability when detail geometry appears
+
+## Model C: Detail Sheet And Compare Table
+
+Applies to `/model-c` only; models A, B and off are unchanged.
+
+- Mobile detail is a bottom sheet with two stops, peek (60% of viewport) and expanded (92%). Only the
+  handle and header start a drag; content scrolls only at expanded; the map keeps pan and pinch above
+  the sheet at peek. A flick (>500px/s) picks the next stop in its direction; a slow release dismisses
+  once pulled 120px below peek (`DISMISS_DISTANCE`).
+- The page behind the sheet is not dimmed or scaled at peek; it recedes at expanded via `detail-underlay--sheet-expanded`, a CSS transition on the panel duration and easing (no transition under reduced motion). The sheet reports the new stop as it starts to settle, so the recede overlaps its movement; it also reverts as a close begins, and a freshly mounted sheet (another listing) reports peek.
+- The map canvas is resized only when the sheet finishes opening or closing, never on a peek/expanded drag.
+- The sticky bar (Save / Checkout) counter-translates only across the peek-to-expanded range, so it
+  stays at the visible bottom while the sheet is at peek or moving between stops, and rides with the
+  sheet while it opens, closes or is dragged below peek.
+- Saving: the first save shows a confirmation snackbar; from the second save it offers Compare.
+  Un-saving shows nothing. The snackbar is not shown while the compare surface is open.
+- The compare surface is a centered modal (desktop) or a 92vh sheet (mobile). The label column is pinned
+  while listing columns scroll. `Clear all` empties the saved set and closes the surface.
+- Saved listings are not removed when filters exclude them; they stay as table columns.
+- Choosing a column's listing closes the compare surface and opens that listing's detail.

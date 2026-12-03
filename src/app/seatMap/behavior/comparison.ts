@@ -62,17 +62,18 @@ export function getPriceStats(listings: Listing[]): PriceStats | null {
 /**
  * Whether the filter row carries a Compare chip at all.
  *
- * Model A's chip reports a tray: it appears once there is something in it and
- * reads as state. Model D's chip is an entry point: comparison is a destination
- * the buyer can always reach, so it is always there and opens an empty state at
- * zero. A disabled chip would answer "why can't I press this?" with nothing.
+ * Model A's chip reports a tray, and model C's a saved set: both appear once
+ * there is something in them and read as state. Model D's chip is an entry
+ * point — comparison is a destination the buyer can always reach, so it is
+ * always there and opens an empty state at zero. A disabled chip would answer
+ * "why can't I press this?" with nothing.
  *
  * Model B's "Find my seats" trigger and model A's chip are mutually exclusive by
  * construction, and neither belongs under `off`.
  */
 export function showsCompareChip(model: ComparisonModel, comparedCount: number): boolean {
   if (model === 'd') return true;
-  if (model === 'a') return comparedCount > 0;
+  if (model === 'a' || model === 'c') return comparedCount > 0;
   return false;
 }
 

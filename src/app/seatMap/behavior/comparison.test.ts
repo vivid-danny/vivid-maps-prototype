@@ -95,6 +95,12 @@ describe('reconcileComparison', () => {
     const ids: string[] = [];
     expect(reconcileComparison(ids, [createListing('a')])).toBe(ids);
   });
+
+  it('keeps a saved id that is absent from the filtered set but present in the full one', () => {
+    const saved = ['keep'];
+    expect(reconcileComparison(saved, [createListing('keep'), createListing('other')])).toBe(saved);
+    expect(reconcileComparison(saved, [createListing('other')])).toEqual([]);
+  });
 });
 
 describe('resolveComparedListings', () => {
@@ -148,6 +154,12 @@ describe('showsCompareChip', () => {
   it("always shows model D's chip — compare is a place you can always go", () => {
     expect(showsCompareChip('d', 0)).toBe(true);
     expect(showsCompareChip('d', 3)).toBe(true);
+  });
+
+  /** Model C's chip, like model A's, reports a saved set rather than opening one. */
+  it("gates model C's chip on having something saved", () => {
+    expect(showsCompareChip('c', 0)).toBe(false);
+    expect(showsCompareChip('c', 1)).toBe(true);
   });
 
   it('shows no chip under model B or off', () => {

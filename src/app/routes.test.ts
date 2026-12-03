@@ -9,6 +9,7 @@ describe('resolveRoute', () => {
   it.each([
     ['/model-a', 'a'],
     ['/model-b', 'b'],
+    ['/model-c', 'c'],
     ['/model-d', 'd'],
     ['/off', 'off'],
   ] as const)('maps %s to comparison model %s', (pathname, model) => {

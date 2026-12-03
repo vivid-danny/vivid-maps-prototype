@@ -132,6 +132,8 @@ export function FilterChips({
   const selectedZoneLabels = availableZones.filter((zone) => zoneFilter.has(zone.id));
   const showCompare = !!onOpenComparison && showsCompareChip(comparisonModel, comparedCount);
   const showDecisionTrigger = comparisonModel === 'b' && !!onToggleDecisionPanel;
+  /** Models C and D lead the mobile row with compare, second after All Filters. */
+  const compareChipLeads = isMobile && (comparisonModel === 'c' || comparisonModel === 'd');
   // Every chip starts at its content width; desktop shares only the surplus, so a
   // row with room still reads as a filled row and a row without one overflows
   // into the scroller rather than squeezing "$28 - $1,350" or "Club Reserved".
@@ -153,11 +155,24 @@ export function FilterChips({
       title="Open comparison"
       className={`${SELECT_CHIP} shrink-0 cursor-pointer gap-1.5 transition-colors hover:bg-surface-50`}
     >
-      <Columns3 className="h-3.5 w-3.5" />
-      {/* Model A's chip only ever exists above zero, so it still reads as a bare
-          count. Model D's is always present, so it names itself and counts its
-          own selections — the rule every other chip in this row follows. */}
-      {comparisonModel === 'd' ? resolveChipLabel('Compare', comparedCount) : comparedCount}
+      {comparisonModel === 'c' ? (
+        // Model C names the chip like every other chip in the row; model A keeps
+        // its glyph and bare count.
+        <span className="whitespace-nowrap">{resolveChipLabel('Compare', comparedCount)}</span>
+      ) : comparisonModel === 'd' ? (
+        // Model D's chip is always present, so it names itself and counts its own
+        // selections — the rule every other chip in this row follows — and keeps
+        // the glyph, since at zero the word alone would read as a filter.
+        <>
+          <Columns3 className="h-3.5 w-3.5" />
+          <span className="whitespace-nowrap">{resolveChipLabel('Compare', comparedCount)}</span>
+        </>
+      ) : (
+        <>
+          <Columns3 className="h-3.5 w-3.5" />
+          {comparedCount}
+        </>
+      )}
     </button>
   ) : null;
 
@@ -238,12 +253,10 @@ export function FilterChips({
         </button>
       )}
 
-      {/* Mobile puts Compare second, right after All Filters: it is an entry
-          point rather than a filter, so it sits with the other control that
-          opens something instead of trailing the filters that narrow. */}
-      {isMobile && compareChip}
-
-      {!isMobile && compareChip}
+      {/* Models C and D put compare second on mobile, right after All Filters — it
+          is an entry point rather than a filter, so it sits where a thumb lands
+          rather than at the end of a scrolling row. Model A keeps it last. */}
+      {(!isMobile || compareChipLeads) && compareChip}
 
       {decisionTrigger}
 
@@ -331,6 +344,7 @@ export function FilterChips({
         </FilterDropdown>
       ) : null}
 
+      {isMobile && !compareChipLeads && compareChip}
     </>
   );
 

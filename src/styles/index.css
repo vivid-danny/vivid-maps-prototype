@@ -106,6 +106,28 @@
   }
 }
 
+/* Model C's sheet: the page behind steps back only at the expanded stop, and does it
+   with a transition so the recede overlaps the sheet's own movement. */
+.detail-underlay--sheet {
+  transition:
+    transform var(--detail-panel-duration) var(--detail-panel-easing),
+    opacity var(--detail-panel-duration) var(--detail-panel-easing);
+}
+.detail-underlay--sheet-expanded {
+  transform: scale(var(--detail-underlay-scale));
+  opacity: var(--detail-underlay-opacity);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-underlay--sheet {
+    transition: none;
+  }
+  .detail-underlay--sheet-expanded {
+    transform: none;
+    opacity: 1;
+  }
+}
+
 /* ─── Comparison Tray + View ─────────────────────────────────── */
 
 @keyframes compareSheetIn {
@@ -127,6 +149,21 @@
 @keyframes comparePanelOut {
   from { transform: translateX(0); }
   to   { transform: translateX(100%); }
+}
+
+/* The centered compare modal shared by models C and D (desktop only; both
+   mobile sheets reuse compareSheet*). A fade with a slight scale — a centered
+   surface has no edge to slide from, so it settles into place instead. The two
+   models arrived at this curve independently and identically; keep it one
+   definition rather than two that can drift. */
+@keyframes compareModalIn {
+  from { opacity: 0; transform: scale(0.97); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes compareModalOut {
+  from { opacity: 1; transform: scale(1); }
+  to   { opacity: 0; transform: scale(0.97); }
 }
 
 @keyframes compareBackdropIn {
@@ -156,20 +193,6 @@
   animation: comparePanelOut var(--detail-slide-duration) var(--detail-slide-easing-out) forwards;
 }
 
-/* Model D's desktop surface is a centered modal, not a side panel, so it scales
-   up from slightly under full size instead of sliding in from an edge: there is
-   no edge it came from. Small travel, page-level easing — DESIGN.md principle 4,
-   motion orients rather than entertains. */
-@keyframes compareModalIn {
-  from { opacity: 0; transform: scale(0.97); }
-  to   { opacity: 1; transform: scale(1); }
-}
-
-@keyframes compareModalOut {
-  from { opacity: 1; transform: scale(1); }
-  to   { opacity: 0; transform: scale(0.97); }
-}
-
 .compare-modal--entering {
   animation: compareModalIn var(--detail-slide-duration) var(--detail-slide-easing-in) forwards;
 }
@@ -179,6 +202,16 @@
 }
 .compare-modal--exiting {
   animation: compareModalOut var(--detail-slide-duration) var(--detail-slide-easing-out) forwards;
+}
+
+/* Save snackbar: a short rise-and-fade on the page-level ease-out. The pill is
+   remounted per save (keyed), so a repeat message replays it. */
+@keyframes saveSnackbarIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.save-snackbar {
+  animation: saveSnackbarIn 200ms ease-out both;
 }
 
 .compare-backdrop--entering {
@@ -216,6 +249,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* The modal's phase advances on `animationend`, so it is shortened rather than
+     removed: with no animation the event never fires and the modal could not close. */
+  .compare-modal--entering,
+  .compare-modal--exiting {
+    animation-duration: 0.01ms;
+  }
+  .save-snackbar {
+    animation: none;
+  }
   .compare-tray-chip--entering,
   .compare-tray-chip--exiting {
     animation: none;

@@ -1,7 +1,7 @@
 import type { Listing } from '../model/types';
 
 /** Which comparison prototype is live. Addressed by URL path, never stored. */
-export type ComparisonModel = 'a' | 'b' | 'd' | 'off';
+export type ComparisonModel = 'a' | 'b' | 'c' | 'd' | 'off';
 
 export type DecisionQuestionId =
   | 'best-deal'

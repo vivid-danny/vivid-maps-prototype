@@ -23,6 +23,7 @@ const ROUTES: Record<string, Route> = {
   '/': SEAT_MAP_A,
   '/model-a': SEAT_MAP_A,
   '/model-b': { prototype: 'seatMap', comparisonModel: 'b' },
+  '/model-c': { prototype: 'seatMap', comparisonModel: 'c' },
   '/model-d': { prototype: 'seatMap', comparisonModel: 'd' },
   '/off': { prototype: 'seatMap', comparisonModel: 'off' },
   '/zones': { prototype: 'zones', comparisonModel: 'off' },
@@ -32,6 +33,7 @@ const ROUTES: Record<string, Route> = {
 export const PATH_BY_COMPARISON_MODEL: Record<ComparisonModel, string> = {
   a: '/model-a',
   b: '/model-b',
+  c: '/model-c',
   d: '/model-d',
   off: '/off',
 };
