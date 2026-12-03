@@ -71,6 +71,17 @@ describe('ExpandingCard', () => {
     expect(markup).not.toContain('6 tickets');
   });
 
+  /** `listingSeatLabel` already prefixes "Seat"/"Seats" — the header must not repeat it. */
+  it('names the seats once, not twice', () => {
+    const markup = renderToStaticMarkup(
+      <ExpandingCard
+        {...cardProps(createListing({ rowNumber: 13, seatIds: ['214:13:s6', '214:13:s7', '214:13:s8'] }))}
+      />,
+    );
+    expect(markup).toContain('Seats 6-8');
+    expect(markup).not.toContain('Seats Seats');
+  });
+
   it('offers checkout and an outline compare in the sticky bar', () => {
     const markup = renderToStaticMarkup(<ExpandingCard {...cardProps(createListing())} />);
     expect(markup).toContain('Checkout');

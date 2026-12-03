@@ -67,7 +67,9 @@ export function ExpandingCard({
   const locationParts = [
     `Section ${listing.sectionLabel}`,
     listing.rowNumber === null ? null : `Row ${listing.rowNumber}`,
-    seatLabel === null ? null : `Seats ${seatLabel}`,
+    // `listingSeatLabel` already reads "Seat 6" / "Seats 6-8" — prefixing it
+    // again gives "Seats Seats 6-8".
+    seatLabel,
   ].filter((part): part is string => part !== null);
 
   return (
