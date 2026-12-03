@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import type { EventInfo, Listing } from '../model/types';
+import { ExpandingCard, type ExpandingCardProps } from './ExpandingCard';
+
+function createListing(overrides: Partial<Listing> = {}): Listing {
+  return {
+    listingId: overrides.listingId ?? 'listing-1',
+    sectionId: overrides.sectionId ?? '214',
+    sectionLabel: overrides.sectionLabel ?? '214',
+    rowId: overrides.rowId ?? null,
+    rowNumber: overrides.rowNumber ?? null,
+    seatIds: overrides.seatIds ?? [],
+    price: overrides.price ?? 10000,
+    seatViewUrl: overrides.seatViewUrl ?? 'seat-view.png',
+    perks: overrides.perks ?? [],
+    dealScore: overrides.dealScore ?? 5.5,
+    viewScore: overrides.viewScore ?? 5,
+    isObstructed: overrides.isObstructed ?? false,
+    sectionInventory: overrides.sectionInventory ?? 'medium',
+    quantityAvailable: overrides.quantityAvailable ?? 2,
+    feePerTicket: overrides.feePerTicket ?? 1000,
+    delivery: overrides.delivery ?? {
+      method: 'mobile_transfer',
+      label: 'Mobile Transfer',
+      description: 'Transferred to your phone',
+    },
+    isUnmapped: overrides.isUnmapped,
+    isSectionUnmapped: overrides.isSectionUnmapped,
+  };
+}
+
+const EVENT_INFO: EventInfo = {
+  eventName: 'Baltimore Orioles vs. New York Yankees',
+  eventDate: 'Sat, Jul 5, 2025 at 4:05pm',
+  venueName: 'Oriole Park at Camden Yards',
+  venueAddress: 'Baltimore, MD',
+};
+
+function cardProps(listing: Listing): ExpandingCardProps {
+  return {
+    listing,
+    eventInfo: EVENT_INFO,
+    initialQuantity: 2,
+    isCompared: false,
+    isComparisonFull: false,
+    onToggleCompare: () => {},
+    onCollapse: () => {},
+  };
+}
+
+describe('ExpandingCard', () => {
+  /** Review Focus 2: a rowless / unmapped listing must not read "Row null". */
+  it('names the section without a row when the listing is rowless', () => {
+    const markup = renderToStaticMarkup(
+      <ExpandingCard {...cardProps(createListing({ rowNumber: null, isSectionUnmapped: true }))} />,
+    );
+    expect(markup).toContain('Section 214');
+    expect(markup).not.toContain('Row null');
+  });
+
+  /** Review Focus 4: the quantity filter can exceed what the listing has. */
+  it('clamps the quantity control to what the listing actually has', () => {
+    const markup = renderToStaticMarkup(
+      <ExpandingCard
+        {...cardProps(createListing({ quantityAvailable: 2 }))}
+        initialQuantity={6}
+      />,
+    );
+    expect(markup).toContain('2 tickets');
+    expect(markup).not.toContain('6 tickets');
+  });
+
+  it('offers checkout and an outline compare in the sticky bar', () => {
+    const markup = renderToStaticMarkup(<ExpandingCard {...cardProps(createListing())} />);
+    expect(markup).toContain('Checkout');
+    expect(markup).toContain('Compare');
+  });
+
+  it('reads "Added" once the listing is in the comparison', () => {
+    const markup = renderToStaticMarkup(
+      <ExpandingCard {...cardProps(createListing())} isCompared />,
+    );
+    expect(markup).toContain('Added');
+  });
+
+  it('disables compare at capacity', () => {
+    const markup = renderToStaticMarkup(
+      <ExpandingCard {...cardProps(createListing())} isComparisonFull isCompared={false} />,
+    );
+    expect(markup).toContain('disabled');
+  });
+});
