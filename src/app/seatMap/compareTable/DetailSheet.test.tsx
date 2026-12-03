@@ -61,6 +61,15 @@ describe('DetailSheet', () => {
     expect(html).toContain('aria-label="Close"');
   });
 
+  it('prints the section heading once, with the under-photo block price only', () => {
+    const html = renderToStaticMarkup(
+      <DetailSheet {...props({ onSeeAllInSection: () => {} })} />,
+    );
+    expect(html.match(/>Section 214</g)).toHaveLength(1);
+    expect(html).toContain('Fees Incl.');
+    expect(html).toContain('See all tickets in this section');
+  });
+
   it('shows Seated Together only when more than one ticket is available', () => {
     expect(renderToStaticMarkup(<DetailSheet {...props()} />)).toContain('Seated Together');
     const single = renderToStaticMarkup(
@@ -92,8 +101,10 @@ describe('resolveRelease', () => {
     expect(resolveRelease({ y: 310, velocityY: 0, peekY })).toBe('peek');
   });
 
-  it('dismisses when released well below peek', () => {
-    expect(resolveRelease({ y: 400, velocityY: 0, peekY })).toBe('close');
+  it('dismisses only once pulled 120px below peek', () => {
+    expect(resolveRelease({ y: 400, velocityY: 0, peekY })).toBe('peek');
+    expect(resolveRelease({ y: 420, velocityY: 0, peekY })).toBe('peek');
+    expect(resolveRelease({ y: 421, velocityY: 0, peekY })).toBe('close');
   });
 
   it('lets a fast flick win regardless of position', () => {

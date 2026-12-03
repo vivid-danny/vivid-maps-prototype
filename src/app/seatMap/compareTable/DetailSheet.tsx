@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import { animate, motion, useDragControls, useMotionValue, useTransform } from 'motion/react';
 import { Users } from 'lucide-react';
 import type { EventInfo, Listing } from '../model/types';
-import { TicketDetailInfo } from '../../components/ticketDetail/TicketDetailInfo';
+import { DealScorePill } from '../../components/listingRow/DealScorePill';
+import { formatPrice } from '../behavior/utils';
 import { TicketDetailEventInfo } from '../../components/ticketDetail/TicketDetailEventInfo';
 import { TicketDetailDelivery } from '../../components/ticketDetail/TicketDetailDelivery';
 import { TicketDetailPerks } from '../../components/ticketDetail/TicketDetailPerks';
@@ -19,7 +20,7 @@ type Release = Snap | 'close';
 /** A release faster than this (px/s) picks the next stop in its direction, wherever it lands. */
 const FLICK_VELOCITY = 500;
 /** Slow releases dismiss once the sheet has been pulled this far (px) below peek. */
-const DISMISS_DISTANCE = 80;
+const DISMISS_DISTANCE = 120;
 const FALLBACK_VIEWPORT_HEIGHT = 800;
 const SETTLE = { duration: 0.28, ease: 'easeOut' } as const;
 
@@ -189,7 +190,28 @@ export function DetailSheet({
           alt={`View from section ${listing.sectionLabel}`}
           className="aspect-[16/9] w-full object-cover"
         />
-        <TicketDetailInfo listing={listing} onSeeAllInSection={onSeeAllInSection} layoutMode="mobile" />
+        {/* The header row already names section, row and seats; this block is price only. */}
+        <div className="flex items-start justify-between gap-3 px-4 pb-2 pt-4">
+          <div className="min-w-0 flex-1">
+            {onSeeAllInSection && (
+              <button
+                type="button"
+                onClick={onSeeAllInSection}
+                className="cursor-pointer text-left text-small font-normal text-[#CE3197] hover:underline"
+              >
+                See all tickets in this section
+              </button>
+            )}
+          </div>
+          <div className="flex shrink-0 flex-col items-end text-right">
+            <DealScorePill score={listing.dealScore} />
+            <p className="text-caption font-normal text-ink-secondary">Fees Incl.</p>
+            <p className="text-[20px] font-bold leading-[25px] text-ink">
+              {formatPrice(listing.price)}
+              <span className="text-caption font-normal text-ink-muted"> ea</span>
+            </p>
+          </div>
+        </div>
         <TicketDetailEventInfo eventInfo={eventInfo} divider />
         <TicketDetailDelivery delivery={listing.delivery} />
         <TicketDetailPerks listing={listing} perks={listing.perks} />

@@ -9,7 +9,7 @@ import {
 } from '../behavior/comparison';
 
 /**
- * Holds the listings a buyer has marked for comparison (max 3).
+ * Holds the listings a buyer has marked for comparison (max `MAX_COMPARISON`).
  *
  * `listings` is the quantity-filtered set from useSeatMapPrototypeViewState — a
  * compared listing that drops out of that set leaves the comparison too.

@@ -333,13 +333,20 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
   }, [hasActiveSelection, isMobile]);
 
   // --- Detail panel slide transition ---
-  const isDetailOpen = viewState.viewMode === 'detail' && !!viewState.selectedListing;
+  // Model C keeps saved listings the filters exclude, but the shared view state clears any
+  // selection that is not in the filtered list, so such a listing cannot be opened through
+  // `selection`. The root holds it here instead and shows its detail directly.
+  const [pinnedListing, setPinnedListing] = useState<Listing | null>(null);
+  const selectedListing = viewState.selectedListing ?? (isModelC ? pinnedListing : null);
+  const isDetailOpen = viewState.selectedListing
+    ? viewState.viewMode === 'detail'
+    : isModelC && !!pinnedListing;
   const [detailPhase, setDetailPhase] = useState<DetailPhase>('closed');
   const lastListingRef = useRef<Listing | null>(null);
   const sheetClosingRef = useRef(false);
 
-  if (viewState.selectedListing) {
-    lastListingRef.current = viewState.selectedListing;
+  if (selectedListing) {
+    lastListingRef.current = selectedListing;
   }
 
   useEffect(() => {
@@ -350,13 +357,13 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
       setDetailPhase((prev) => {
         // Model C: a close the sheet did not start itself (map tap, "see all in
         // section") has no slide-out coming to report completion, so end it here.
-        if (isModelC && !sheetClosingRef.current) return 'closed';
+        if (isModelC && isMobile && !sheetClosingRef.current) return 'closed';
         if (prev === 'open') return 'exiting';
         if (prev === 'entering') return 'closed'; // interrupted mid-enter: instant close
         return prev;
       });
     }
-  }, [isDetailOpen, isModelC]);
+  }, [isDetailOpen, isModelC, isMobile]);
 
   // Models A and B advance the phase off the panel's CSS `animationend`. Model C uses
   // the same phase lifecycle but not the CSS animation: DetailSheet is driven by motion
@@ -385,13 +392,13 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
   }, [detailPhase]);
 
   const showDetailOverlay = detailPhase !== 'closed';
-  const detailListing = viewState.selectedListing || lastListingRef.current;
+  const detailListing = selectedListing || lastListingRef.current;
 
   // Model C's sheet quantity: seeded from the filter, but changing it does not refilter.
   const [sheetQuantity, setSheetQuantity] = useState(viewState.quantityFilter);
   useEffect(() => {
-    setSheetQuantity(viewState.quantityFilter);
-  }, [detailListing?.listingId, viewState.quantityFilter]);
+    if (isModelC) setSheetQuantity(viewState.quantityFilter);
+  }, [isModelC, detailListing?.listingId, viewState.quantityFilter]);
 
   // --- Comparison ---
   const detailListingId = detailListing?.listingId ?? null;
@@ -421,11 +428,26 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
   // Jump from the comparison view into a listing's detail page.
   const handleViewFromComparison = useCallback((listing: Listing) => {
     closeComparison();
+    // A saved listing the filters exclude is not selectable (see `pinnedListing`).
+    if (isModelC && !viewState.listings.some((l) => l.listingId === listing.listingId)) {
+      setPinnedListing(listing);
+      return;
+    }
     // handleSelectFromPanel toggles back to the list when the listing is already
     // open — skip it so "View" never closes the detail you're looking at.
     if (viewState.selection.listingId === listing.listingId && viewState.viewMode === 'detail') return;
     handleSelectFromPanel(listing);
-  }, [closeComparison, handleSelectFromPanel, viewState.selection.listingId, viewState.viewMode]);
+  }, [closeComparison, handleSelectFromPanel, isModelC, viewState.listings, viewState.selection.listingId, viewState.viewMode]);
+
+  // Any selection change, or leaving the detail, drops the pinned listing.
+  const { handleBackToListings } = viewState;
+  const handleBackFromDetail = useCallback(() => {
+    setPinnedListing(null);
+    handleBackToListings();
+  }, [handleBackToListings]);
+  useEffect(() => {
+    setPinnedListing(null);
+  }, [viewState.selection]);
 
   // Freeze panel selection during detail entry to prevent flash
   const panelSelectionRef = useRef<SelectionState>(viewState.selection);
@@ -545,7 +567,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                         eventInfo={model.eventInfo}
                         layoutMode={layoutMode}
                         initialQuantity={viewState.quantityFilter}
-                        onBack={viewState.handleBackToListings}
+                        onBack={handleBackFromDetail}
                         showCompare={isModelA || isModelC}
                         isCompared={!!detailListingId && comparison.isCompared(detailListingId)}
                         comparedCount={comparison.comparedCount}
@@ -737,7 +759,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                 // calling this, and `onAnimationComplete` is what ends the phase.
                 onClose={() => {
                   sheetClosingRef.current = true;
-                  viewState.handleBackToListings();
+                  handleBackFromDetail();
                 }}
                 onSeeAllInSection={handleSeeAllInSection}
                 onSnapChange={setSheetSnap}
@@ -759,7 +781,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                   eventInfo={model.eventInfo}
                   layoutMode={layoutMode}
                   initialQuantity={viewState.quantityFilter}
-                  onBack={viewState.handleBackToListings}
+                  onBack={handleBackFromDetail}
                   showCompare={isModelA || isModelC}
                   isCompared={!!detailListingId && comparison.isCompared(detailListingId)}
                   comparedCount={comparison.comparedCount}
