@@ -33,7 +33,8 @@ like a bad import rather than an uninstalled package.
 ## Architecture Notes
 
 - Which prototype is live comes from the pathname, resolved in `src/app/routes.ts`:
-  `/` and `/model-a` are comparison model A, `/model-b` is the decision tree, `/off` has no
+  `/` and `/model-a` are comparison model A, `/model-b` is the decision tree, `/model-c` is
+  the compare table, `/off` has no
   comparison affordances, and `/zones` is the zone-inventory prototype. Unrecognized paths
   fall through to model A. `?prototype=zones` still works as an alias.
 - The active comparison model deliberately does **not** live in `SeatMapConfig` and never
@@ -108,6 +109,7 @@ src/app/routes.ts
 src/app/components/MapLibreVenue.tsx
 src/app/seatMap/components/SeatMapRoot.tsx
 src/app/seatMap/decisionTree/
+src/app/seatMap/compareTable/
 src/app/seatMap/maplibre/
 src/app/seatMap/state/
 src/app/seatMap/mock/
@@ -174,11 +176,21 @@ Important MapLibre files:
 - The hover-intent hook defaults to `0ms` — effectively immediate — for map and listings-panel
   hover, not a 100ms or 200ms delay. It still accepts a per-caller `delayMs` override, but no
   current caller passes one.
-- There are two comparison models, selected by URL path, plus an off state. Model A is the
+- There are three comparison models, selected by URL path, plus an off state. Model A is the
   tray flow: listings are added from the ticket detail page's Compare chip and the tray
   reopens from the compare button in the filter row. Model B is the decision tree: a
   "Find my seats" chip opens a panel of plain-language questions that narrow and re-rank
   both the list and the map. Under model B and off, model A's Compare chip is hidden.
+  Model C is the compare table: listings are saved from the detail (a Compare chip on the
+  photo, a Save button in the mobile sticky bar), a snackbar offers Compare from the second
+  save, and the table opens as a centered modal on desktop and a near-full-height sheet on
+  mobile. C is wired into `SeatMapRoot` behind `isModelC` and differs from A in three ways:
+  `useComparison` reconciles against the *unfiltered* `model.listings`, so a saved column
+  survives the buyer narrowing filters (A and B drop it); the mobile detail is a draggable
+  `DetailSheet` over the live map rather than a full-screen overlay; and `detailPhase` is
+  advanced by the sheet's `onAnimationComplete` instead of CSS `onAnimationEnd`. Saved
+  listings still get model A's compared-pin treatment on the map. Models B and off render
+  no compare chip.
   Do not document `compareEnabled` or `ComparisonRow` — those were removed.
 
 ## Adding A Venue

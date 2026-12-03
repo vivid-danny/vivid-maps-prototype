@@ -64,6 +64,12 @@ type ViewMode = 'listings' | 'detail';
 - `listings`: map and listings panel are visible
 - `detail`: ticket detail overlay is visible
 
+Under model C (`/model-c`) the `detail` view is different on mobile: a draggable `DetailSheet`
+(peek 60%, expanded 92% of the viewport) sits over the live map instead of a full-screen overlay,
+and the page behind only recedes once the sheet is expanded. Saved listings open in a
+`CompareShell` (centered modal on desktop, near-full-height sheet on mobile) holding the
+`ComparisonTable`; saved columns persist through filter changes. Source: `src/app/seatMap/compareTable/`.
+
 The panel uses the existing `EMPTY_SELECTION` guard while detail is open so the background list does not collapse to a single listing.
 
 ## Availability Model
