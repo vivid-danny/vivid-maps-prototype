@@ -66,6 +66,28 @@ type ViewMode = 'listings' | 'detail';
 
 The panel uses the existing `EMPTY_SELECTION` guard while detail is open so the background list does not collapse to a single listing.
 
+## Comparison Models
+
+Which comparison prototype is live comes from the pathname (`src/app/routes.ts`), never from
+config or localStorage. Three models plus an off state:
+
+| Path | Model | Comparison surface |
+|---|---|---|
+| `/`, `/model-a` | A — the tray | Right-hand panel of listing rows (`ComparisonView`) |
+| `/model-b` | B — the decision tree | n/a; a question panel narrows and re-ranks |
+| `/model-d` | D — the compare table | Modal (desktop) / 92dvh sheet (mobile), pinned label column |
+| `/off` | none | n/a |
+
+Model D is an alternative to model A, built to be tested beside it, so it deliberately shares
+model A's venue map, filters, listing model and pins. Beyond the table, it changes two things:
+the Compare chip is always present (and opens an empty state at zero), and on mobile the fixed
+map/list split becomes a drawer draggable between three detents — full-screen list, the default
+split, and a horizontal rail of swipeable cards over a full-bleed map. A price-pin tap drops to
+the rail; a card there expands in place into ticket detail, while a row tap in the vertical list
+still opens the full-screen detail page.
+
+See `CLAUDE.md` for the implementation rules model D depends on.
+
 ## Availability Model
 
 Sections, rows, and seats do not all use the same mechanism anymore.
@@ -146,6 +168,8 @@ Pins are suppressed or replaced when selection or hover overlays would otherwise
 - [src/app/seatMap/maplibre/useMapSelectionSync.ts](/Users/daniel.lopez/vividseats/vivid-maps-prototype/src/app/seatMap/maplibre/useMapSelectionSync.ts)
 - [src/app/seatMap/maplibre/useFeatureState.ts](/Users/daniel.lopez/vividseats/vivid-maps-prototype/src/app/seatMap/maplibre/useFeatureState.ts)
 - [src/app/seatMap/maplibre/loadDecoratedDetailGeoJson.ts](/Users/daniel.lopez/vividseats/vivid-maps-prototype/src/app/seatMap/maplibre/loadDecoratedDetailGeoJson.ts)
+- `src/app/seatMap/compareTable/` — model D's compare table, modal and sheet
+- `src/app/seatMap/modelD/` — model D's mobile drawer, card rail and expanding card
 
 ## Notes
 

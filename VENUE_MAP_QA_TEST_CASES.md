@@ -276,6 +276,33 @@ This document is organized by interaction area. Each area contains a brief summa
 | 15.5 | Seat data is unavailable for a venue | Map falls back to row-level display as the most detailed available layer. | All |
 | 15.6 | Section-only unmapped listing (row and seats unknown) | Listing appears in the panel and detail only. It does not create row-level availability on the map. | All |
 
+## 16. Model D — Compare Table and Mobile Drawer (`/model-d`)
+
+| # | Test Case | Expected Result | Platform |
+|---|-----------|-----------------|----------|
+| 16.1 | Load `/model-d` and look at the filter row | A Compare chip is present reading "Compare", before anything is picked. | All |
+| 16.2 | Press Compare with nothing picked | The surface opens and reads "Nothing to compare yet. Add tickets with Compare on any listing." It does not close itself. | All |
+| 16.3 | Add 2+ listings, open Compare, scroll the table sideways | The left label column stays pinned while the listing columns scroll under it. No column shortens its text. | All |
+| 16.4 | Compare a listing in a structural section (996, 998, 1000) | The Zone row reads an em-dash, never "undefined". | All |
+| 16.5 | Compare a listing with no perks | The Perks row reads an em-dash. Every column still shows all ten attribute rows, aligned. | All |
+| 16.6 | With the table open, change a filter so a compared listing drops out | That column disappears; the rest stay aligned. Emptying the set leaves the surface open on its empty state. | All |
+| 16.7 | Fill the comparison to 5 and try to add a sixth | The Compare control is disabled and says you can compare up to 5. | All |
+| 16.8 | Compare on desktop vs mobile | Desktop: a centered modal. Mobile: a sheet reaching ~92% of viewport height. | Web / MWeb |
+| 16.9 | Drag the drawer handle up from the default split | The listings fill the viewport. | MWeb |
+| 16.10 | Drag the drawer handle down from the default split | The list becomes a horizontal rail of swipeable cards over a full-bleed map. No blank gap between map and rail. | MWeb |
+| 16.11 | Drag hard and fast across more than one detent's distance | The drawer moves exactly one detent. It never skips the default split. | MWeb |
+| 16.12 | Try to scroll the listings by dragging the list body (not the handle) | The list scrolls. The drawer does not move. | MWeb |
+| 16.13 | Tap a price pin from the default split | The drawer drops to the card rail with that listing's card centered. The full-screen detail page does **not** open. | MWeb |
+| 16.14 | Swipe the card rail | The map pans and the pin for the centered card highlights. | MWeb |
+| 16.15 | Tap a card in the rail | It expands in place: seat view, a header row (section, row, seats + quantity), detail sections, and a sticky bar with Checkout plus an outline Compare. | MWeb |
+| 16.16 | Press the X on an expanded card | It collapses back to the rail at the same scroll position, with the map selection unchanged. | MWeb |
+| 16.17 | Drag the drawer up while a card is expanded | The card collapses first; the drawer never lands on the default split with a card still expanded. | MWeb |
+| 16.18 | Tap a row in the vertical list (not the rail) | The full-screen ticket detail page opens, as in model A, with the floating Compare chip. | MWeb |
+| 16.19 | Apply filters until nothing matches, at the card rail detent | The rail shows "No tickets match these filters." with a Clear filters button — never a blank strip. | MWeb |
+| 16.20 | Reach the filter chips at each of the three detents | The chip row is reachable at all three; collapsing the drawer never costs the buyer their filters. | MWeb |
+| 16.21 | Load `/model-a` and `/model-b` after using model D | Model A still shows its right-hand tray panel and hides its chip at zero; model B still shows its question panel. Neither grows a drag handle or a card rail. | All |
+| 16.22 | Enable reduced motion, then change detents | The drawer snaps between detents without a tween. | MWeb |
+
 ---
 
 ## Open Items (from Confluence 🔴)

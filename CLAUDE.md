@@ -33,9 +33,9 @@ like a bad import rather than an uninstalled package.
 ## Architecture Notes
 
 - Which prototype is live comes from the pathname, resolved in `src/app/routes.ts`:
-  `/` and `/model-a` are comparison model A, `/model-b` is the decision tree, `/off` has no
-  comparison affordances, and `/zones` is the zone-inventory prototype. Unrecognized paths
-  fall through to model A. `?prototype=zones` still works as an alias.
+  `/` and `/model-a` are comparison model A, `/model-b` is the decision tree, `/model-d` is the
+  compare table, `/off` has no comparison affordances, and `/zones` is the zone-inventory
+  prototype. Unrecognized paths fall through to model A. `?prototype=zones` still works as an alias.
 - The active comparison model deliberately does **not** live in `SeatMapConfig` and never
   touches localStorage — a stored value that disagreed with the URL is the bug `?theme=`
   already has. `App.tsx` holds it as state seeded from the pathname, pushes history when
@@ -108,6 +108,8 @@ src/app/routes.ts
 src/app/components/MapLibreVenue.tsx
 src/app/seatMap/components/SeatMapRoot.tsx
 src/app/seatMap/decisionTree/
+src/app/seatMap/compareTable/
+src/app/seatMap/modelD/
 src/app/seatMap/maplibre/
 src/app/seatMap/state/
 src/app/seatMap/mock/
@@ -174,12 +176,47 @@ Important MapLibre files:
 - The hover-intent hook defaults to `0ms` — effectively immediate — for map and listings-panel
   hover, not a 100ms or 200ms delay. It still accepts a per-caller `delayMs` override, but no
   current caller passes one.
-- There are two comparison models, selected by URL path, plus an off state. Model A is the
+- There are three comparison models, selected by URL path, plus an off state. Model A is the
   tray flow: listings are added from the ticket detail page's Compare chip and the tray
   reopens from the compare button in the filter row. Model B is the decision tree: a
   "Find my seats" chip opens a panel of plain-language questions that narrow and re-rank
-  both the list and the map. Under model B and off, model A's Compare chip is hidden.
+  both the list and the map. Model D is the compare table (see below). Under model B and off,
+  model A's Compare chip is hidden.
   Do not document `compareEnabled` or `ComparisonRow` — those were removed.
+- **Model D** (`/model-d`, `src/app/seatMap/compareTable/` + `src/app/seatMap/modelD/`) is an
+  alternative to model A, built to be tested beside it. Its venue map, filters, listing model
+  and pins are model A's, unchanged — drift there would contaminate the comparison.
+  What differs:
+  - The Compare chip is **always in the filter row**, at zero too, and opens an empty state.
+    `showsCompareChip` in `behavior/comparison.ts` holds that rule for all models.
+  - Comparison is a **table** with a pinned left label column and horizontally scrolling
+    listing columns: a centered modal on desktop (`CompareTableModal`), a 92dvh sheet on
+    mobile (`CompareTableSheet`), both wrapping one `CompareTableSurface`. Columns keep
+    their width and the table scrolls; a shortened cell would lose the comparison the table
+    exists to make. Every column is built from `COMPARE_ROW_KEYS`, so a missing value is an
+    em-dash, never a missing row — `rows.test.ts` guards that alignment.
+  - `useComparison` takes a `closeWhenEmpty` flag, because its auto-close would otherwise
+    shut model D's surface in the frame the chip opened it. Default `true` keeps model A's
+    behaviour. The rule is `closesComparisonWhenEmpty`.
+  - Mobile replaces the fixed map/list split with a **draggable drawer** resting at three
+    detents — `full`, `default`, `cards` (`detents.ts`). Drag is one detent per gesture and
+    starts from the handle only; a vertical gesture elsewhere scrolls the list. The map takes
+    the whole area under model D and the drawer floats over it, resizing once per settle
+    rather than per frame.
+  - At the `cards` detent the list becomes a horizontal snap rail (`CardRail`, virtualized).
+    **Tapping a price pin drops to `cards`** with that card centered: `SeatMapRoot` wraps the
+    map's `onSelect` (`handleMapSelect`) rather than watching selection in an effect, since an
+    effect cannot tell a pin tap from a row tap. The mobile full-screen detail overlay is
+    therefore gated on `drawer.detent !== 'cards'`, not on `viewMode` alone.
+  - **A row tap in the vertical list still opens the full-screen `TicketDetail` page**, as in
+    model A. So mobile model D has two detail treatments, one per route in: the full-screen
+    page from the list, and `ExpandingCard` from the rail — same information via the same
+    `TicketDetail*` components, different chrome. The card's Compare is an outline variant of
+    Checkout in a sticky bottom bar; the page keeps the floating pink chip.
+  - `railListings.ts` mirrors `ListingsPanel`'s own section/row filter and sort for the rail.
+    If the panel's rule changes, change this with it.
+  - `MAX_COMPARISON` stays 5, shared with model A. The Figma reference's 4 was another
+    product's call.
 
 ## Adding A Venue
 
