@@ -474,6 +474,49 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
     />
   );
 
+  /**
+   * The mobile filter row, built once and mounted in one of two places.
+   *
+   * A, B and off keep it directly above the listings panel, where it has always
+   * been. Model C lifts it to just under the event header, above the map: C's
+   * detail arrives as a sheet over the bottom of the page, so a filter row down
+   * there is covered the moment a listing is opened. Above the map it survives
+   * the sheet.
+   *
+   * One constant rather than two call sites — the prop list is long enough that
+   * a second copy would drift the next time a filter is added.
+   */
+  const mobileFilterChips = isMobile ? (
+    <div className="shrink-0 flex flex-col gap-3 px-3 pt-3 pb-3">
+      <FilterChips
+        variant="mobile"
+        quantityFilter={viewState.quantityFilter}
+        onQuantityFilterChange={setQuantityFilter}
+        onOpenFilters={() => setIsFilterSheetOpen(true)}
+        isFiltersOpen={isFilterSheetOpen}
+        comparedCount={comparison.comparedCount}
+        onOpenComparison={comparison.openComparison}
+        comparisonModel={comparisonModel}
+        isDecisionPanelOpen={decision.isPanelOpen}
+        onToggleDecisionPanel={decision.togglePanel}
+        isDecisionActive={decision.hasActiveQuestion}
+        decisionMatchCount={viewState.listings.length}
+        availablePerks={viewState.availablePerks}
+        perkFilter={viewState.perkFilter}
+        onTogglePerk={togglePerk}
+        availableZones={viewState.availableZones}
+        zoneFilter={viewState.zoneFilter}
+        onToggleZone={toggleZone}
+        maxPrice={viewState.maxPrice}
+        onMaxPriceChange={setMaxPrice}
+        minDealScore={viewState.minDealScore}
+        onMinDealScoreChange={setMinDealScore}
+        priceFilterCount={viewState.priceFilterCount}
+        onOpenZones={() => setIsZoneSheetOpen(true)}
+      />
+    </div>
+  ) : null;
+
   return (
     <div className="size-full flex flex-col">
       {!isMobile && <SiteHeader />}
@@ -591,10 +634,12 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
             </div>
           )}
 
-          {/* Mobile: event info header */}
+          {/* Mobile: event info header, and — under model C only — the filter row,
+              lifted above the map so the detail sheet can't cover it. */}
           {isMobile && (
             <div className="shrink-0">
               <EventDetails eventInfo={model.eventInfo} variant="mobile" />
+              {isModelC && mobileFilterChips}
             </div>
           )}
 
@@ -694,35 +739,9 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
           {/* Mobile: filters + listings panel */}
           {isMobile && (
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-white">
-              <div className="shrink-0 flex flex-col gap-3 px-3 pt-3 pb-3">
-                <FilterChips
-                  variant="mobile"
-                  quantityFilter={viewState.quantityFilter}
-                  onQuantityFilterChange={setQuantityFilter}
-                  onOpenFilters={() => setIsFilterSheetOpen(true)}
-                  isFiltersOpen={isFilterSheetOpen}
-                  comparedCount={comparison.comparedCount}
-                  onOpenComparison={comparison.openComparison}
-                  comparisonModel={comparisonModel}
-                  isDecisionPanelOpen={decision.isPanelOpen}
-                  onToggleDecisionPanel={decision.togglePanel}
-                  isDecisionActive={decision.hasActiveQuestion}
-                  decisionMatchCount={viewState.listings.length}
-                  availablePerks={viewState.availablePerks}
-                  perkFilter={viewState.perkFilter}
-                  onTogglePerk={togglePerk}
-                  availableZones={viewState.availableZones}
-                  zoneFilter={viewState.zoneFilter}
-                  onToggleZone={toggleZone}
-                  maxPrice={viewState.maxPrice}
-                  onMaxPriceChange={setMaxPrice}
-                  minDealScore={viewState.minDealScore}
-                  onMinDealScoreChange={setMinDealScore}
-                  priceFilterCount={viewState.priceFilterCount}
-                  onOpenZones={() => setIsZoneSheetOpen(true)}
-                />
-              </div>
-              <div className="flex-1 min-h-0 relative overflow-hidden px-3">
+              {/* Model C mounts this above the map instead — see `mobileFilterChips`. */}
+              {!isModelC && mobileFilterChips}
+              <div className={`flex-1 min-h-0 relative overflow-hidden px-3 ${isModelC ? 'pt-3' : ''}`}>
                 <ListingsPanel
                   className="w-full h-full bg-white"
                   {...decisionPanelProps}
