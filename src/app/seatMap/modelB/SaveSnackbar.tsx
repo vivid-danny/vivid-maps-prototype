@@ -38,14 +38,14 @@ const PLACEMENT: Record<
   { region: string; liftedRegion: string; banner: string; from: number }
 > = {
   'bottom-center': {
-    region: 'bottom-6 justify-center px-4',
-    liftedRegion: 'bottom-24 justify-center px-4',
+    region: 'bottom-6 justify-items-center px-4',
+    liftedRegion: 'bottom-24 justify-items-center px-4',
     banner: 'max-w-full',
     from: OFFSET,
   },
   'top-full-bleed': {
-    region: 'top-2 px-2',
-    liftedRegion: 'top-2 px-2',
+    region: 'top-2 justify-items-stretch px-2',
+    liftedRegion: 'top-2 justify-items-stretch px-2',
     banner: 'w-full',
     from: -OFFSET,
   },
@@ -76,7 +76,13 @@ export function SaveSnackbar({
   return (
     <div
       role="status"
-      className={`pointer-events-none fixed inset-x-0 z-[70] flex ${lifted ? liftedRegion : region}`}
+      /* A grid, not a flex row: a save during the outgoing banner's exit leaves
+         two in the DOM at once, and `[grid-area:1/1]` below lays them into the
+         same cell so they overlap. As flex siblings they split the row instead
+         and the copy wraps mid-exit. The cell takes the taller of the two, and
+         the incoming banner is later in the DOM so it paints over the outgoing
+         one. */
+      className={`pointer-events-none fixed inset-x-0 z-[70] grid ${lifted ? liftedRegion : region}`}
     >
       <AnimatePresence>
         {snackbar && (
@@ -90,7 +96,7 @@ export function SaveSnackbar({
                 ? { duration: 0 }
                 : { type: 'tween', duration: 0.2, ease: [0, 0, 0.2, 1] }
             }
-            className={`${banner} pointer-events-auto flex items-center gap-3 rounded-lg bg-ink py-2 pl-4 pr-4 text-caption text-white shadow-lg`}
+            className={`${banner} pointer-events-auto flex [grid-area:1/1] items-center gap-3 rounded-lg bg-ink py-2 pl-4 pr-4 text-caption text-white shadow-lg`}
           >
             <Check aria-hidden className="h-4 w-4 shrink-0" />
             <span className="min-w-0">{snackbar.message}</span>

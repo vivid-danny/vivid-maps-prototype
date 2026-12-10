@@ -341,10 +341,16 @@ Important MapLibre files:
     describing a listing that is gone), and an add at `MAX_COMPARISON` does nothing because
     `toggleComparison` drops it silently. Opening the comparison surface dismisses the pill
     too — it is hidden under the surface but its timer keeps running, so a close inside four
-    seconds replayed the entrance as if a new save had happened. **Every banner offers
-    Compare**, the first save included (`buildSnackbar`) — the action is the way into the
-    tray, and carrying it on some saves and not others makes the buyer check each time
-    whether this is the kind they can act on. The banner has **no close
+    seconds replayed the entrance as if a new save had happened. **Every banner says the same
+    thing and offers the same action** (`SAVE_MESSAGE` + `'Compare'`, `buildSnackbar`), the
+    first save included and whichever control saved it — copy or an action that comes and
+    goes between saves makes the buyer read the banner again to work out which kind this
+    one is, and the count it used to key off is already on the Compare chip. There is one
+    toast in the prototype; do not add a second string for it.
+  - **Banners stack, they do not share the row.** The live region is a `grid` and every
+    banner sits at `[grid-area:1/1]`, so a save during the previous one's exit overlaps it
+    rather than splitting the width — as flex siblings the copy wrapped mid-exit. The
+    incoming banner is later in the DOM, so it paints over the outgoing one. The banner has **no close
     button** — it clears itself after 3s (`SNACKBAR_DISMISS_MS`) and animating out is the
     reverse of animating in, which is why `SaveSnackbar` is a `motion` component inside an
     `AnimatePresence` rather than a CSS keyframe: the CSS could not hold the outgoing banner

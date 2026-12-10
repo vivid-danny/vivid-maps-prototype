@@ -624,7 +624,10 @@ Applies to `/model-b` only; models A, C and off are unchanged.
 - Saving raises model B's snackbar (`showsSaveSnackbar` carries which models do, and
   `saveFeedbackForToggle` what each toggle does to it): the first save confirms, from the second it
   offers Compare, and it is suppressed while the compare table is open. Same copy and timing as
-  model B. **Every banner carries the Compare action**, the first save included.
+  model B. **Every banner carries the same message and the same Compare action**, the first save
+  included — there is one string for every save, and the button sits at the banner's right edge.
+- A save raised while the previous banner is still animating out overlaps it: both sit in one
+  grid cell rather than sharing a row, so the copy never re-wraps mid-exit.
 - The banner runs **edge to edge at the top**, 8px clear of the top, left and right edges — not
   a centred pill at the bottom. Model C's bottom edge is always occupied: the drawer at
   `full`/`default`, the floating rail at `cards`, the expanded card's Checkout bar. At the top it

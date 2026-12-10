@@ -73,11 +73,31 @@ describe('SaveSnackbar', () => {
  * top that rises from below reads as leaving — so one prop carries all three
  * rather than three the caller could mismatch.
  */
+/**
+ * A save during the outgoing banner's exit leaves two in the DOM at once. They
+ * have to occupy the same space, not share the row: as flex siblings they split
+ * the width and the copy wraps mid-exit.
+ */
+describe('stacking', () => {
+  it('lays every banner into one grid cell rather than a row', () => {
+    const region = statusClasses(render());
+    expect(hasClass(region, 'grid')).toBe(true);
+    expect(hasClass(region, 'flex')).toBe(false);
+    expect(bannerClasses(render())).toContain('[grid-area:1/1]');
+  });
+
+  it('stacks the full-bleed banner in one cell too', () => {
+    const markup = render({ placement: 'top-full-bleed' });
+    expect(hasClass(statusClasses(markup), 'grid')).toBe(true);
+    expect(bannerClasses(markup)).toContain('[grid-area:1/1]');
+  });
+});
+
 describe('placement', () => {
   it('defaults to a centred pill at the bottom, as in model B', () => {
     const markup = render();
     expect(statusClasses(markup)).toContain('bottom-6');
-    expect(statusClasses(markup)).toContain('justify-center');
+    expect(statusClasses(markup)).toContain('justify-items-center');
     expect(hasClass(bannerClasses(markup), 'w-full')).toBe(false);
     expect(hasClass(bannerClasses(markup), 'max-w-full')).toBe(true);
   });

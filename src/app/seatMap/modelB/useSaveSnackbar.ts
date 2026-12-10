@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export const FIRST_SAVE_MESSAGE = 'Saved! Pick another to compare side-by-side.';
-export const LATER_SAVE_MESSAGE = 'Saved! Ready to compare whenever you are.';
+/**
+ * One string for every save, whatever the count and whichever control saved it.
+ * The banner used to say something different on the first save than on the ones
+ * after, which made the buyer read it again each time to work out which kind
+ * this one was — and the count it was keying off is already on the Compare chip.
+ */
+export const SAVE_MESSAGE = 'Saved! Pick another to compare side-by-side.';
 export const SNACKBAR_DISMISS_MS = 3000;
 
 export interface SnackbarState {
@@ -13,19 +18,18 @@ export interface SnackbarState {
 }
 
 /**
- * The rule, kept pure so it needs no renderer: un-saving (count 0) raises nothing,
- * the first save invites a second, and every save after that confirms.
+ * The rule, kept pure so it needs no renderer: un-saving (count 0) raises
+ * nothing, and every save raises the same banner — one message, one action.
  *
- * Every banner offers Compare, the first one included — it is the buyer's way
- * into the tray, and a banner carrying the action on some saves and not others
- * makes them check each time whether this is the kind they can act on. Opening
- * a one-column table is a reachable, honest end state; model C's chip already
+ * Every banner offers Compare, the first one included: it is the buyer's way
+ * into the tray, and an action that comes and goes between saves makes them
+ * check each time whether this is the kind they can act on. Opening a
+ * one-column table is a reachable, honest end state; model C's chip already
  * opens an empty one by design.
  */
 export function buildSnackbar(savedCount: number): SnackbarState | null {
   if (savedCount <= 0) return null;
-  const message = savedCount === 1 ? FIRST_SAVE_MESSAGE : LATER_SAVE_MESSAGE;
-  return { message, actionLabel: 'Compare', key: 0 };
+  return { message: SAVE_MESSAGE, actionLabel: 'Compare', key: 0 };
 }
 
 /**
