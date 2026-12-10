@@ -99,7 +99,11 @@ export function SaveSnackbar({
             className={`${banner} pointer-events-auto flex [grid-area:1/1] items-center gap-3 rounded-lg bg-ink py-2 pl-4 pr-4 text-caption text-white shadow-lg`}
           >
             <Check aria-hidden className="h-4 w-4 shrink-0" />
-            <span className="min-w-0">{snackbar.message}</span>
+            {/* One line, always: the message names a section, so it is as long as
+                the longest section label. Wrapping would grow the banner and shift
+                the Compare button down mid-save. `min-w-0` is what lets a flex
+                child shrink far enough to ellipsize at all. */}
+            <span className="min-w-0 truncate">{snackbar.message}</span>
             {snackbar.actionLabel && (
               <button
                 type="button"

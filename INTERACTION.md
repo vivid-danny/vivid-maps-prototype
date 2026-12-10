@@ -625,7 +625,9 @@ Applies to `/model-b` only; models A, C and off are unchanged.
   `saveFeedbackForToggle` what each toggle does to it): the first save confirms, from the second it
   offers Compare, and it is suppressed while the compare table is open. Same copy and timing as
   model B. **Every banner carries the same message and the same Compare action**, the first save
-  included — there is one string for every save, and the button sits at the banner's right edge.
+  included — "Saved Section 348 for comparison!", one line, with the button at the right edge.
+  The message truncates rather than wrapping, and a listing with no section label reads
+  "Saved for comparison!".
 - A save raised while the previous banner is still animating out overlaps it: both sit in one
   grid cell rather than sharing a row, so the copy never re-wraps mid-exit.
 - The banner runs **edge to edge at the top**, 8px clear of the top, left and right edges — not

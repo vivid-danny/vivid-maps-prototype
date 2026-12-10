@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
- * One string for every save, whatever the count and whichever control saved it.
+ * One format for every save, whatever the count and whichever control saved it.
  * The banner used to say something different on the first save than on the ones
  * after, which made the buyer read it again each time to work out which kind
  * this one was — and the count it was keying off is already on the Compare chip.
+ *
+ * `sectionLabel` is the bare number on `Listing`; every other surface renders it
+ * as "Section 348", so the banner does too. A listing with no label — zone-only
+ * inventory — falls back to the sentence without it rather than printing
+ * "Section " with nothing after it.
  */
-export const SAVE_MESSAGE = 'Saved for comparison!';
+export function saveMessage(sectionLabel: string | null): string {
+  return sectionLabel ? `Saved Section ${sectionLabel} for comparison!` : 'Saved for comparison!';
+}
 export const SNACKBAR_DISMISS_MS = 3000;
 
 export interface SnackbarState {
@@ -27,9 +34,9 @@ export interface SnackbarState {
  * one-column table is a reachable, honest end state; model C's chip already
  * opens an empty one by design.
  */
-export function buildSnackbar(savedCount: number): SnackbarState | null {
+export function buildSnackbar(savedCount: number, sectionLabel: string | null): SnackbarState | null {
   if (savedCount <= 0) return null;
-  return { message: SAVE_MESSAGE, actionLabel: 'Compare', key: 0 };
+  return { message: saveMessage(sectionLabel), actionLabel: 'Compare', key: 0 };
 }
 
 /**
@@ -54,9 +61,9 @@ export function useSaveSnackbar() {
   }, [clearTimer]);
 
   const notifySaved = useCallback(
-    (savedCount: number) => {
+    (savedCount: number, sectionLabel: string | null) => {
       clearTimer();
-      const next = buildSnackbar(savedCount);
+      const next = buildSnackbar(savedCount, sectionLabel);
       if (!next) {
         setSnackbar(null);
         return;

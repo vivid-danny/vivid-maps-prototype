@@ -505,7 +505,12 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
         isCompared: isCompared(listingId),
         isFull: isComparisonFull,
       });
-      if (feedback === 'raise') notifySaved(comparedCount + 1);
+      if (feedback === 'raise') {
+        // The banner names the section, so it is resolved from the *unfiltered*
+        // set: model B can save a listing the current filters exclude.
+        const saved = model.listings.find((l) => l.listingId === listingId);
+        notifySaved(comparedCount + 1, saved?.sectionLabel ?? null);
+      }
       if (feedback === 'dismiss') dismissSnackbar();
       handleToggleCompare(listingId);
     },
@@ -517,6 +522,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
       comparedCount,
       notifySaved,
       dismissSnackbar,
+      model.listings,
     ],
   );
 

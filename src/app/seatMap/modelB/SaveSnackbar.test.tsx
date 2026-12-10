@@ -78,6 +78,20 @@ describe('SaveSnackbar', () => {
  * have to occupy the same space, not share the row: as flex siblings they split
  * the width and the copy wraps mid-exit.
  */
+describe('one line', () => {
+  /**
+   * The message names a section now, so it is as long as the longest section
+   * label. It truncates rather than wrapping: a banner that grows to two lines
+   * shifts the Compare button down mid-save, and `min-w-0` on the span is what
+   * lets the ellipsis happen inside a flex row.
+   */
+  it('truncates the message rather than wrapping it', () => {
+    const span = [...render().matchAll(/<span class="([^"]*)"/g)].map((m) => m[1])[0] ?? '';
+    expect(hasClass(span, 'truncate')).toBe(true);
+    expect(hasClass(span, 'min-w-0')).toBe(true);
+  });
+});
+
 describe('stacking', () => {
   it('lays every banner into one grid cell rather than a row', () => {
     const region = statusClasses(render());

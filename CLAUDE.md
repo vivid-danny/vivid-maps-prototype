@@ -342,11 +342,16 @@ Important MapLibre files:
     `toggleComparison` drops it silently. Opening the comparison surface dismisses the pill
     too — it is hidden under the surface but its timer keeps running, so a close inside four
     seconds replayed the entrance as if a new save had happened. **Every banner says the same
-    thing and offers the same action** (`SAVE_MESSAGE` + `'Compare'`, `buildSnackbar`), the
-    first save included and whichever control saved it — copy or an action that comes and
-    goes between saves makes the buyer read the banner again to work out which kind this
-    one is, and the count it used to key off is already on the Compare chip. There is one
-    toast in the prototype; do not add a second string for it.
+    thing and offers the same action** (`saveMessage(sectionLabel)` + `'Compare'`,
+    `buildSnackbar`), the first save included and whichever control saved it — copy or an
+    action that comes and goes between saves makes the buyer read the banner again to work
+    out which kind this one is, and the count it used to key off is already on the Compare
+    chip. The copy is "Saved Section 348 for comparison!", resolved from the **unfiltered**
+    `model.listings` because model B can save a listing the current filters exclude, and
+    falling back to "Saved for comparison!" for a listing with no section label. The message
+    is `truncate`d: it is as long as the longest section label, and wrapping would grow the
+    banner and shift the Compare button down mid-save. There is one toast in the prototype;
+    do not add a second string for it.
   - **Banners stack, they do not share the row.** The live region is a `grid` and every
     banner sits at `[grid-area:1/1]`, so a save during the previous one's exit overlaps it
     rather than splitting the width — as flex siblings the copy wrapped mid-exit. The
