@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * after, which made the buyer read it again each time to work out which kind
  * this one was — and the count it was keying off is already on the Compare chip.
  */
-export const SAVE_MESSAGE = 'Saved! Pick another to compare side-by-side.';
+export const SAVE_MESSAGE = 'Saved for comparison!';
 export const SNACKBAR_DISMISS_MS = 3000;
 
 export interface SnackbarState {
