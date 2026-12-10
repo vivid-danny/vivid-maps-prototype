@@ -6,11 +6,13 @@ describe('buildSnackbar', () => {
     expect(buildSnackbar(0)).toBeNull();
   });
 
-  it('offers no action on the first save', () => {
-    expect(buildSnackbar(1)).toMatchObject({ message: FIRST_SAVE_MESSAGE, actionLabel: null });
-  });
-
-  it('offers Compare from the second save on', () => {
+  /**
+   * Every banner offers Compare, the first one included: the action is the way
+   * into the tray, and a banner that carries it on some saves and not others
+   * makes the buyer check each time whether this one is the kind they can act on.
+   */
+  it('offers Compare on every save', () => {
+    expect(buildSnackbar(1)).toMatchObject({ message: FIRST_SAVE_MESSAGE, actionLabel: 'Compare' });
     expect(buildSnackbar(2)).toMatchObject({ message: LATER_SAVE_MESSAGE, actionLabel: 'Compare' });
     expect(buildSnackbar(5)).toMatchObject({ message: LATER_SAVE_MESSAGE, actionLabel: 'Compare' });
   });

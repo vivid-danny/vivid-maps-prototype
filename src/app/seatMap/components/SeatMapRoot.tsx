@@ -1162,13 +1162,11 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
           hide under z-[80], and unmounting the whole thing would cut the exit
           animation short and tear down the live region with it.
 
-          Model C puts it at the top: its bottom edge is always occupied — the
-          drawer at `full`/`default`, the floating rail at `cards`,
-          `ExpandingCard`'s Checkout bar when expanded — and `top-6` lands it
-          24px down, matching `RAIL_BOTTOM_GAP`, the rail cards' own distance
-          from the screen edge. That is over the event header on mobile and the
-          site header on desktop — above the filter row, not inside it, so it
-          reads as a page-level alert rather than as part of the chip row.
+          Model C takes it edge to edge at the top, 8px clear of three edges: its
+          bottom is always occupied — the drawer at `full`/`default`, the floating
+          rail at `cards`, `ExpandingCard`'s Checkout bar when expanded — and full
+          width over the event header (mobile) or the site header (desktop) reads
+          as a page-level alert rather than as part of the chip row below it.
           Page-level rather than mounted inside C's map/drawer region, so a save
           from `ExpandingCard` is not dimmed by that card's own scrim. */}
       {showsSaveSnackbar(comparisonModel) && (
@@ -1178,8 +1176,8 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
             dismissSnackbar();
             comparison.openComparison();
           }}
-          className={isModelC ? 'top-6' : isMobile ? 'bottom-24' : 'bottom-6'}
-          enterFrom={isModelC ? 'top' : 'bottom'}
+          placement={isModelC ? 'top-full-bleed' : 'bottom-center'}
+          lifted={!isModelC && isMobile}
         />
       )}
 

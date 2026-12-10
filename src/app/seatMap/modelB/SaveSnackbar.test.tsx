@@ -16,6 +16,16 @@ function statusClasses(markup: string): string {
   return /role="status"[^>]*class="([^"]*)"|class="([^"]*)"[^>]*role="status"/.exec(markup)?.slice(1).find(Boolean) ?? '';
 }
 
+/** The class list of the banner inside it, which carries width and surface. */
+function bannerClasses(markup: string): string {
+  return [...markup.matchAll(/class="([^"]*)"/g)].map((m) => m[1]).find((c) => c.includes('bg-ink')) ?? '';
+}
+
+/** Exact class token, so `max-w-full` is not mistaken for `w-full`. */
+function hasClass(classes: string, token: string): boolean {
+  return classes.split(/\s+/).includes(token);
+}
+
 describe('SaveSnackbar', () => {
   /**
    * Model C can save from behind the expanded card's `z-[39]` scrim and from the
@@ -25,26 +35,18 @@ describe('SaveSnackbar', () => {
     expect(statusClasses(render())).toContain('z-[70]');
   });
 
-  /** Position is the caller's: model C passes a top offset, model B a bottom one. */
-  it('takes its position from the caller', () => {
-    expect(statusClasses(render({ className: 'top-6' }))).toContain('top-6');
-    expect(statusClasses(render())).toContain('bottom-6');
-  });
-
   /**
-   * A pill is a banner, not a chip: at 8px it reads as a short-lived surface
-   * rather than as something to press.
+   * A banner is a surface, not a chip: at 8px it reads as short-lived rather than
+   * as something to press.
    */
   it('uses an 8px radius, not a full round', () => {
-    const markup = render();
-    expect(markup).toContain('rounded-lg');
-    expect(markup).not.toContain('rounded-full');
+    expect(bannerClasses(render())).toContain('rounded-lg');
+    expect(render()).not.toContain('rounded-full');
   });
 
   /**
-   * The toast dismisses itself inside four seconds. A close button asks the
-   * buyer to clear something that is already leaving, and it was the only
-   * control on the pill besides the action.
+   * It dismisses itself inside `SNACKBAR_DISMISS_MS`, and asking the buyer to
+   * clear something already leaving is a control that earns nothing.
    */
   it('carries no close button', () => {
     expect(render()).not.toContain('Dismiss');
@@ -56,12 +58,40 @@ describe('SaveSnackbar', () => {
   });
 
   /**
-   * The live region stays mounted with the pill animating inside it, so a screen
+   * The live region stays mounted with the banner animating inside it, so a screen
    * reader that misses a newly inserted `role="status"` still announces the save.
    */
   it('keeps the live region mounted with no snackbar raised', () => {
     const markup = render({ snackbar: null });
     expect(markup).toContain('role="status"');
     expect(markup).not.toContain('Saved!');
+  });
+});
+
+/**
+ * Offset, stretch and entrance direction have to agree — a banner pinned to the
+ * top that rises from below reads as leaving — so one prop carries all three
+ * rather than three the caller could mismatch.
+ */
+describe('placement', () => {
+  it('defaults to a centred pill at the bottom, as in model B', () => {
+    const markup = render();
+    expect(statusClasses(markup)).toContain('bottom-6');
+    expect(statusClasses(markup)).toContain('justify-center');
+    expect(hasClass(bannerClasses(markup), 'w-full')).toBe(false);
+    expect(hasClass(bannerClasses(markup), 'max-w-full')).toBe(true);
+  });
+
+  it('lifts above the mobile sticky bar when the caller asks', () => {
+    expect(statusClasses(render({ placement: 'bottom-center', lifted: true }))).toContain('bottom-24');
+  });
+
+  /** Model C: edge to edge, 8px clear of the top, left and right edges. */
+  it('runs full-bleed at 8px under top-full-bleed', () => {
+    const markup = render({ placement: 'top-full-bleed' });
+    expect(statusClasses(markup)).toContain('top-2');
+    expect(statusClasses(markup)).toContain('px-2');
+    expect(statusClasses(markup)).not.toContain('px-4');
+    expect(hasClass(bannerClasses(markup), 'w-full')).toBe(true);
   });
 });

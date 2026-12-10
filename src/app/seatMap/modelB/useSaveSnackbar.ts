@@ -6,7 +6,7 @@ export const SNACKBAR_DISMISS_MS = 3000;
 
 export interface SnackbarState {
   message: string;
-  /** 'Compare' from the second save on; null on the first. */
+  /** Always 'Compare'. Nullable so a future message can carry no action. */
   actionLabel: string | null;
   /** Bumped per save so a repeat message restarts the animation. */
   key: number;
@@ -14,13 +14,18 @@ export interface SnackbarState {
 
 /**
  * The rule, kept pure so it needs no renderer: un-saving (count 0) raises nothing,
- * the first save only confirms, and from the second save on the toast offers Compare
- * — it is the buyer's first natural way into the table.
+ * the first save invites a second, and every save after that confirms.
+ *
+ * Every banner offers Compare, the first one included — it is the buyer's way
+ * into the tray, and a banner carrying the action on some saves and not others
+ * makes them check each time whether this is the kind they can act on. Opening
+ * a one-column table is a reachable, honest end state; model C's chip already
+ * opens an empty one by design.
  */
 export function buildSnackbar(savedCount: number): SnackbarState | null {
   if (savedCount <= 0) return null;
-  if (savedCount === 1) return { message: FIRST_SAVE_MESSAGE, actionLabel: null, key: 0 };
-  return { message: LATER_SAVE_MESSAGE, actionLabel: 'Compare', key: 0 };
+  const message = savedCount === 1 ? FIRST_SAVE_MESSAGE : LATER_SAVE_MESSAGE;
+  return { message, actionLabel: 'Compare', key: 0 };
 }
 
 /**

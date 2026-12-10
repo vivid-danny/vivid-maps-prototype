@@ -2,26 +2,54 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Check } from 'lucide-react';
 import type { SnackbarState } from './useSaveSnackbar';
 
+/**
+ * Where the banner sits, which is also how wide it is and which way it moves.
+ * The three travel together — a banner pinned to the top that rises from below
+ * reads as leaving rather than arriving, and one pinned 8px from both side
+ * edges has to fill the width between them — so they are one decision rather
+ * than three the caller could mismatch.
+ *
+ * `bottom-center` — model B: a centred pill at its intrinsic width, rising.
+ * `top-full-bleed` — model C: edge to edge, 8px clear of the top, left and
+ *   right edges, descending. Its bottom edge is always occupied (the drawer at
+ *   `full`/`default`, the floating rail at `cards`, `ExpandingCard`'s Checkout
+ *   bar), and full width at the top reads as a page-level alert.
+ */
+export type SnackbarPlacement = 'bottom-center' | 'top-full-bleed';
+
 interface SaveSnackbarProps {
   snackbar: SnackbarState | null;
   onAction: () => void;
+  placement?: SnackbarPlacement;
   /**
-   * Positioning is the caller's: the default sits at the bottom of the viewport, and
-   * on mobile the caller lifts it above the sticky bottom bar (e.g. `bottom-24`).
+   * `bottom-center` only: lift clear of a sticky bottom bar. Mobile model B's
+   * detail sheet has one.
    */
-  className?: string;
-  /**
-   * Which edge the pill animates in from, and back out to. Separate from
-   * `className` because position is the caller's and the motion has to agree
-   * with it: a pill placed at the top that rises from below reads as leaving
-   * rather than arriving. Model B enters from the bottom; model C's top pill
-   * from the top.
-   */
-  enterFrom?: 'bottom' | 'top';
+  lifted?: boolean;
 }
 
-/** 8px of travel, away from the edge the pill is pinned to. */
+/** 8px of travel, away from the edge the banner is pinned to. */
 const OFFSET = 8;
+
+// Every class is written out in full — Tailwind only emits what it can see in
+// the source, so none of these may be assembled from parts.
+const PLACEMENT: Record<
+  SnackbarPlacement,
+  { region: string; liftedRegion: string; banner: string; from: number }
+> = {
+  'bottom-center': {
+    region: 'bottom-6 justify-center px-4',
+    liftedRegion: 'bottom-24 justify-center px-4',
+    banner: 'max-w-full',
+    from: OFFSET,
+  },
+  'top-full-bleed': {
+    region: 'top-2 px-2',
+    liftedRegion: 'top-2 px-2',
+    banner: 'w-full',
+    from: -OFFSET,
+  },
+};
 
 /**
  * The save confirmation for models B and C: one dark banner, the one dark surface
@@ -38,16 +66,17 @@ const OFFSET = 8;
 export function SaveSnackbar({
   snackbar,
   onAction,
-  className = 'bottom-6',
-  enterFrom = 'bottom',
+  placement = 'bottom-center',
+  lifted = false,
 }: SaveSnackbarProps) {
   const prefersReducedMotion = useReducedMotion();
-  const hidden = { opacity: 0, y: enterFrom === 'top' ? -OFFSET : OFFSET };
+  const { region, liftedRegion, banner, from } = PLACEMENT[placement];
+  const hidden = { opacity: 0, y: from };
 
   return (
     <div
       role="status"
-      className={`pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-4 ${className}`}
+      className={`pointer-events-none fixed inset-x-0 z-[70] flex ${lifted ? liftedRegion : region}`}
     >
       <AnimatePresence>
         {snackbar && (
@@ -61,7 +90,7 @@ export function SaveSnackbar({
                 ? { duration: 0 }
                 : { type: 'tween', duration: 0.2, ease: [0, 0, 0.2, 1] }
             }
-            className="pointer-events-auto flex max-w-full items-center gap-3 rounded-lg bg-ink py-2 pl-4 pr-4 text-caption text-white shadow-lg"
+            className={`${banner} pointer-events-auto flex items-center gap-3 rounded-lg bg-ink py-2 pl-4 pr-4 text-caption text-white shadow-lg`}
           >
             <Check aria-hidden className="h-4 w-4 shrink-0" />
             <span className="min-w-0">{snackbar.message}</span>
@@ -69,7 +98,9 @@ export function SaveSnackbar({
               <button
                 type="button"
                 onClick={onAction}
-                className="h-8 shrink-0 cursor-pointer px-1 text-caption font-bold text-[#CE3197] transition-opacity hover:opacity-80"
+                /* `ml-auto` pushes the action to the far edge when the banner is
+                   full-bleed, and does nothing to a pill at its intrinsic width. */
+                className="ml-auto h-8 shrink-0 cursor-pointer px-1 text-caption font-bold text-[#CE3197] transition-opacity hover:opacity-80"
               >
                 {snackbar.actionLabel}
               </button>

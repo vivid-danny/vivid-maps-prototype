@@ -624,11 +624,12 @@ Applies to `/model-b` only; models A, C and off are unchanged.
 - Saving raises model B's snackbar (`showsSaveSnackbar` carries which models do, and
   `saveFeedbackForToggle` what each toggle does to it): the first save confirms, from the second it
   offers Compare, and it is suppressed while the compare table is open. Same copy and timing as
-  model B.
-- The pill sits 24px from the **top** of the viewport, not the bottom. Model C's bottom edge is
-  always occupied — the drawer at `full`/`default`, the floating rail at `cards`, the expanded
-  card's Checkout bar. 24px puts it over the event header on mobile and the site header on
-  desktop, above the filter row rather than inside it, so it reads as a page-level alert.
+  model B. **Every banner carries the Compare action**, the first save included.
+- The banner runs **edge to edge at the top**, 8px clear of the top, left and right edges — not
+  a centred pill at the bottom. Model C's bottom edge is always occupied: the drawer at
+  `full`/`default`, the floating rail at `cards`, the expanded card's Checkout bar. At the top it
+  covers the event header on mobile and the site header on desktop, above the filter row rather
+  than inside it, so it reads as a page-level alert. The action sits at the far right edge.
 - Un-saving dismisses a banner still standing rather than leaving it; an add refused because the
   comparison is already at `MAX_COMPARISON` raises nothing; and opening the compare surface
   dismisses the banner, so closing it again does not replay the entrance.
