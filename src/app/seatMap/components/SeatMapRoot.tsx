@@ -34,7 +34,7 @@ import { ROW_ZOOM_MIN, SEAT_ZOOM_MIN } from '../maplibre/constants';
 import { fitVenue } from '../maplibre/fitVenue';
 import { useSeatMapPrototypeViewState } from '../state/useSeatMapPrototypeViewState';
 import { useComparison } from '../state/useComparison';
-import { closesComparisonWhenEmpty } from '../behavior/comparison';
+import { closesComparisonWhenEmpty, showsSaveSnackbar } from '../behavior/comparison';
 import { useLayoutMode } from '../state/useLayoutMode';
 import { PrototypeControls } from './PrototypeControls';
 import type { ComparisonModel } from '../model/comparisonModel';
@@ -487,14 +487,28 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
 
   const { isCompared, isComparisonFull, comparedCount } = comparison;
 
+  /**
+   * The one save path for every control that can add a listing to the
+   * comparison — model B's detail, and all three of model C's (the rail card's
+   * bookmark, `ExpandingCard`'s bookmark and the detail chip). Routing them
+   * through one callback is what keeps C's three controls from drifting apart
+   * on which of them confirms a save. Toast only when the toggle adds; removing,
+   * or a comparison already at `MAX_COMPARISON`, raises nothing.
+   */
+  const toggleCompareWithFeedback = useCallback(
+    (listingId: string) => {
+      if (showsSaveSnackbar(comparisonModel) && !isCompared(listingId) && !isComparisonFull) {
+        notifySaved(comparedCount + 1);
+      }
+      handleToggleCompare(listingId);
+    },
+    [comparisonModel, handleToggleCompare, isCompared, isComparisonFull, comparedCount, notifySaved],
+  );
+
   const handleToggleCompareFromDetail = useCallback(() => {
     if (!detailListingId) return;
-    // Toast only when this toggle adds; removing, or a full comparison, raises nothing.
-    if (isModelB && !isCompared(detailListingId) && !isComparisonFull) {
-      notifySaved(comparedCount + 1);
-    }
-    handleToggleCompare(detailListingId);
-  }, [detailListingId, handleToggleCompare, isModelB, isCompared, isComparisonFull, comparedCount, notifySaved]);
+    toggleCompareWithFeedback(detailListingId);
+  }, [detailListingId, toggleCompareWithFeedback]);
 
   // The detail's "See all tickets in this section" link: back to the list, with
   // the whole section selected rather than the single listing.
@@ -924,7 +938,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                   onRaiseDrawer={() => drawer.setDetent('default')}
                   comparedListingIds={comparedIdSet}
                   isComparisonFull={comparison.isComparisonFull}
-                  onToggleCompare={handleToggleCompare}
+                  onToggleCompare={toggleCompareWithFeedback}
                 />
               }
               expanded={
@@ -936,7 +950,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                     initialQuantity={viewState.quantityFilter}
                     isCompared={comparison.isCompared(modelCExpandedListing.listingId)}
                     isComparisonFull={comparison.isComparisonFull}
-                    onToggleCompare={() => handleToggleCompare(modelCExpandedListing.listingId)}
+                    onToggleCompare={() => toggleCompareWithFeedback(modelCExpandedListing.listingId)}
                     onCollapse={drawer.collapse}
                     onSeeAllInSection={handleSeeAllInSection}
                   />
@@ -1116,9 +1130,18 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
         />
       </CompareShell>
 
-      {/* z-[70] sits under the z-[80] compare surface, so a toast raised while the
-          table is open would be hidden; saving happens from the detail anyway. */}
-      {isModelB && !comparison.isComparisonOpen && (
+      {/* Models B and C both confirm a save with this pill (`showsSaveSnackbar`).
+          z-[70] sits under the z-[80] compare surface, so a toast raised while the
+          table is open would be hidden; it is suppressed there instead.
+
+          Model C puts it at the top: its bottom edge is always occupied — the
+          drawer at `full`/`default`, the floating rail at `cards`,
+          `ExpandingCard`'s Checkout bar when expanded — and `top-6` lands it
+          24px down (matching `RAIL_BOTTOM_GAP`, the rail cards' own distance
+          from the screen edge), just under the Compare chip whose count it is
+          reporting. Page-level rather than inside C's map/drawer region, so a
+          save from `ExpandingCard` is not dimmed by that card's own scrim. */}
+      {showsSaveSnackbar(comparisonModel) && !comparison.isComparisonOpen && (
         <SaveSnackbar
           snackbar={snackbar}
           onAction={() => {
@@ -1126,7 +1149,8 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
             comparison.openComparison();
           }}
           onDismiss={dismissSnackbar}
-          className={isMobile ? 'bottom-24' : 'bottom-6'}
+          className={isModelC ? 'top-6' : isMobile ? 'bottom-24' : 'bottom-6'}
+          enterFrom={isModelC ? 'top' : 'bottom'}
         />
       )}
 
