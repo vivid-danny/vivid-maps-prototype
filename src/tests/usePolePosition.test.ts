@@ -17,7 +17,6 @@ function makeListing(overrides: Partial<Listing> = {}): Listing {
     dealScore: 5,
     viewScore: 5,
     isObstructed: false,
-    sectionInventory: 'medium',
     quantityAvailable: 2,
     feePerTicket: 1000,
     delivery: { method: 'instant_download', label: 'Instant Download', description: '' },

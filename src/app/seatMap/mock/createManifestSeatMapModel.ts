@@ -5,7 +5,6 @@ import { buildSeatFeatureId } from '../model/ids';
 import { isAisleListing } from '../model/perks';
 import { getZone } from '../model/zones';
 import { computeViewScore } from '../model/viewScore';
-import { assignSectionInventory } from '../model/inventory';
 import seatViewImg from '../../../assets/seatView.png';
 import type {
   SeatMapModel,
@@ -518,8 +517,6 @@ function createListingFromGroup(
     dealScore,
     viewScore,
     isObstructed,
-    // Stamped once every section's listings are known — see `assignSectionInventory`.
-    sectionInventory: 'medium',
     quantityAvailable: group.quantityAvailable,
     feePerTicket,
     delivery,
@@ -726,8 +723,6 @@ export function createManifestSeatMapModel(): SeatMapModel {
       listingsBySection.set(listing.sectionId, [listing]);
     }
   }
-
-  assignSectionInventory(listingsBySection);
 
   const mapConfig: MapConfig = {
     id: 'camden-yards',

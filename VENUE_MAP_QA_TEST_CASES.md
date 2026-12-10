@@ -276,11 +276,11 @@ This document is organized by interaction area. Each area contains a brief summa
 | 15.5 | Seat data is unavailable for a venue | Map falls back to row-level display as the most detailed available layer. | All |
 | 15.6 | Section-only unmapped listing (row and seats unknown) | Listing appears in the panel and detail only. It does not create row-level availability on the map. | All |
 
-## 16. Model D — Compare Table and Mobile Drawer (`/model-d`)
+## 16. Model C — Compare Table and Mobile Drawer (`/model-c`)
 
 | # | Test Case | Expected Result | Platform |
 |---|-----------|-----------------|----------|
-| 16.1 | Load `/model-d` and look at the filter row | A Compare chip is present reading "Compare", before anything is picked. | All |
+| 16.1 | Load `/model-c` and look at the filter row | A Compare chip is present reading "Compare", before anything is picked. | All |
 | 16.2 | Press Compare with nothing picked | The surface opens and reads "Nothing to compare yet. Add tickets with Compare on any listing." It does not close itself. | All |
 | 16.3 | Add 2+ listings, open Compare, scroll the table sideways | The left label column stays pinned while the listing columns scroll under it. No column shortens its text. | All |
 | 16.4 | Compare a listing in a structural section (996, 998, 1000) | The Zone row reads an em-dash, never "undefined". | All |
@@ -311,7 +311,7 @@ This document is organized by interaction area. Each area contains a brief summa
 | 16.31 | Expand a rail card | It fills the whole area below the filter row, with the Checkout/Compare bar flush to the bottom of the screen. | MWeb |
 | 16.32 | Scroll an expanded card's content | The seat view and header row scroll away with the page; only the bottom bar stays put, and the close button stays reachable. | MWeb |
 | 16.33 | Tap the close button on a horizontal card | The drawer returns to the vertical list. Tapping the card body instead expands it — the two must not be confused. | MWeb |
-| 16.21 | Load `/model-a` and `/model-b` after using model D | Model A still shows its right-hand tray panel and hides its chip at zero; model B still shows its question panel. Neither grows a drag handle or a card rail. | All |
+| 16.21 | Load `/model-a` and `/model-b` after using model C | Model A still shows its right-hand tray panel and hides its chip at zero; model B still opens its spec table from a saved set. Neither grows a drag handle or a card rail. | All |
 | 16.22 | Enable reduced motion, then change detents | The drawer snaps between detents without a tween. | MWeb |
 
 ---

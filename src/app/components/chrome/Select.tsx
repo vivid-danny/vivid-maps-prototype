@@ -68,27 +68,20 @@ export function SortSelect<T extends string>({
   value,
   options,
   onChange,
-  disabled = false,
-  lockedLabel,
   ariaLabel,
 }: {
   value: T;
   options: ReadonlyArray<SelectOption<T>>;
   onChange: (value: T) => void;
-  disabled?: boolean;
-  /** Shown instead of the selected option while `disabled` — e.g. "Best Match". */
-  lockedLabel?: string;
   ariaLabel: string;
 }) {
-  const selected = options.find((option) => option.value === value);
-  const triggerLabel = disabled && lockedLabel ? lockedLabel : (selected?.label ?? '');
+  const triggerLabel = options.find((option) => option.value === value)?.label ?? '';
 
   return (
     <SdkSelect value={value} onValueChange={(next) => next != null && onChange(next as T)}>
       <SelectTrigger
         aria-label={ariaLabel}
-        disabled={disabled}
-        className="flex shrink-0 cursor-pointer items-center gap-1 rounded text-small text-ink focus-visible:ring-1 focus-visible:ring-[#D63384] disabled:cursor-default"
+        className="flex shrink-0 cursor-pointer items-center gap-1 rounded text-small text-ink focus-visible:ring-1 focus-visible:ring-[#D63384]"
       >
         <span className="whitespace-nowrap">{triggerLabel}</span>
         <span aria-hidden className="relative h-6 w-2 shrink-0">

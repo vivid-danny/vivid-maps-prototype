@@ -106,7 +106,7 @@
   }
 }
 
-/* Model C's sheet: the page behind steps back only at the expanded stop, and does it
+/* Model B's sheet: the page behind steps back only at the expanded stop, and does it
    with a transition so the recede overlaps the sheet's own movement. */
 .detail-underlay--sheet {
   transition:
@@ -151,7 +151,7 @@
   to   { transform: translateX(100%); }
 }
 
-/* The centered compare modal shared by models C and D (desktop only; both
+/* The centered compare modal shared by models B and C (desktop only; both
    mobile sheets reuse compareSheet*). A fade with a slight scale — a centered
    surface has no edge to slide from, so it settles into place instead. The two
    models arrived at this curve independently and identically; keep it one
@@ -221,33 +221,6 @@
   animation: compareBackdropOut 180ms ease-in forwards;
 }
 
-/* The tray chip on the ticket detail emerges from under the "+ Compare" chip it
-   was created by: it starts the chip's own width plus the 8px gap to the right —
-   exactly over Compare — and slides left into place. Barely any fade, on the
-   page-level ease-out curve, so it reads as one object leaving another rather
-   than a second chip appearing. */
-@keyframes compareTrayChipIn {
-  from { opacity: 0.95; transform: translateX(calc(100% + 0.5rem)); }
-  to   { opacity: 1;    transform: translateX(0); }
-}
-
-/* Leaving is not the entry run in reverse. It travels about half as far and
-   fades right out, so the chip is gone before it would reach Compare — the
-   Compare chip is morphing wider underneath it at the same time, and two
-   objects arriving at the same spot read as a collision. */
-@keyframes compareTrayChipOut {
-  from { opacity: 1; transform: translateX(0); }
-  to   { opacity: 0; transform: translateX(calc(50% + 0.25rem)); }
-}
-
-.compare-tray-chip--entering {
-  animation: compareTrayChipIn 300ms var(--detail-slide-easing-in) forwards;
-}
-.compare-tray-chip--exiting {
-  animation: compareTrayChipOut 300ms var(--detail-slide-easing-out) forwards;
-  pointer-events: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   /* The modal's phase advances on `animationend`, so it is shortened rather than
      removed: with no animation the event never fires and the modal could not close. */
@@ -258,17 +231,13 @@
   .save-snackbar {
     animation: none;
   }
-  .compare-tray-chip--entering,
-  .compare-tray-chip--exiting {
-    animation: none;
-  }
 }
 
 /* The Compare chip changes label between "Compare" and "Added", and the chip row
    is right-anchored, so a raw swap snaps its left edge — and everything left of
    it — sideways. Both labels are always in the DOM; the inactive one is a
    collapsed grid track, so the chip's width eases between the two on the same
-   curve and duration as the tray chip beside it. */
+   curve and duration as the glyph inside it. */
 .compare-chip-label {
   display: grid;
   grid-template-columns: 0fr;

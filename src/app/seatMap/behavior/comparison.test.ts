@@ -4,7 +4,6 @@ import {
   getPriceStats,
   MAX_COMPARISON,
   closesComparisonWhenEmpty,
-  closesComparisonOnClearAll,
   showsCompareChip,
   reconcileComparison,
   removeFromComparison,
@@ -26,7 +25,6 @@ function createListing(listingId: string, price = 10000): Listing {
     dealScore: 5.5,
     viewScore: 5,
     isObstructed: false,
-    sectionInventory: 'medium',
     quantityAvailable: 2,
     feePerTicket: 1000,
     delivery: {
@@ -146,27 +144,25 @@ describe('showsCompareChip', () => {
     expect(showsCompareChip('a', 1)).toBe(true);
   });
 
+  /** Model B's chip, like model A's, reports a saved set rather than opening one. */
+  it("gates model B's chip on having something saved", () => {
+    expect(showsCompareChip('b', 0)).toBe(false);
+    expect(showsCompareChip('b', 1)).toBe(true);
+  });
+
   /**
-   * One of model D's three bets is that comparison is a destination you can
+   * One of model C's three bets is that comparison is a destination you can
    * always get to, not an affordance that appears once you have picked
    * something — so the chip is there at zero, and opens an empty state.
    */
-  it("always shows model D's chip — compare is a place you can always go", () => {
-    expect(showsCompareChip('d', 0)).toBe(true);
-    expect(showsCompareChip('d', 3)).toBe(true);
+  it("always shows model C's chip — compare is a place you can always go", () => {
+    expect(showsCompareChip('c', 0)).toBe(true);
+    expect(showsCompareChip('c', 3)).toBe(true);
   });
 
-  /** Model C's chip, like model A's, reports a saved set rather than opening one. */
-  it("gates model C's chip on having something saved", () => {
-    expect(showsCompareChip('c', 0)).toBe(false);
-    expect(showsCompareChip('c', 1)).toBe(true);
-  });
-
-  it('shows no chip under model B or off', () => {
-    for (const model of ['b', 'off'] as const) {
-      expect(showsCompareChip(model, 0)).toBe(false);
-      expect(showsCompareChip(model, 2)).toBe(false);
-    }
+  it('shows no chip under off', () => {
+    expect(showsCompareChip('off', 0)).toBe(false);
+    expect(showsCompareChip('off', 2)).toBe(false);
   });
 });
 
@@ -177,29 +173,14 @@ describe('closesComparisonWhenEmpty', () => {
    */
   it('closes an emptied tray under model A', () => {
     expect(closesComparisonWhenEmpty('a')).toBe(true);
+    expect(closesComparisonWhenEmpty('b')).toBe(true);
   });
 
   /**
-   * Model D's chip is always there and opens at zero on purpose: the surface
+   * Model C's chip is always there and opens at zero on purpose: the surface
    * carries an empty state. Auto-closing would shut it the instant it opened.
    */
-  it('leaves model D\'s surface open when empty', () => {
-    expect(closesComparisonWhenEmpty('d')).toBe(false);
-  });
-});
-
-describe('closesComparisonOnClearAll', () => {
-  /** Model A's chip disappears at zero, so an emptied tray has to close. */
-  it('closes model A on clear all', () => {
-    expect(closesComparisonOnClearAll('a')).toBe(true);
-  });
-
-  /**
-   * Model D keeps the surface open on its empty state. Closing here would make
-   * that empty state unreachable by the most obvious route to it — which is the
-   * whole reason `closesComparisonWhenEmpty('d')` is false.
-   */
-  it('keeps model D open on clear all', () => {
-    expect(closesComparisonOnClearAll('d')).toBe(false);
+  it("leaves model C's surface open when empty", () => {
+    expect(closesComparisonWhenEmpty('c')).toBe(false);
   });
 });

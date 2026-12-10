@@ -26,28 +26,24 @@ like a bad import rather than an uninstalled package.
 - Vite 6
 - Tailwind CSS 4
 - MapLibre GL JS 5
-- `motion` (Framer Motion's successor) — `ListingsPanel`, `FilterChips`, `DecisionPanel`, `DecisionChips`
+- `motion` (Framer Motion's successor) — `FilterChips`, `DetailSheet`, `ListingsDrawer`, `CardRail`
 - `@tanstack/react-virtual` — listings virtualization
 - Vitest
 
 ## Architecture Notes
 
 - Which prototype is live comes from the pathname, resolved in `src/app/routes.ts`:
-  `/` and `/model-a` are comparison model A, `/model-b` is the decision tree, `/model-c` and
-  `/model-d` are two different compare tables, `/off` has no comparison affordances, and
-  `/zones` is the zone-inventory prototype. Unrecognized paths fall through to model A.
-  `?prototype=zones` still works as an alias.
+  `/` and `/model-a` are comparison model A, `/model-b` and `/model-c` are two different
+  compare tables, `/off` has no comparison affordances, and `/zones` is the zone-inventory
+  prototype. Unrecognized paths fall through to model A — including `/model-d`, which was
+  today's model C before the letters closed up, and the retired decision tree's old path.
+  There is no alias table. `?prototype=zones` still works as an alias.
 - The active comparison model deliberately does **not** live in `SeatMapConfig` and never
   touches localStorage — a stored value that disagreed with the URL is the bug `?theme=`
   already has. `App.tsx` holds it as state seeded from the pathname, pushes history when
   the prototype panel's toggle changes it, and listens for `popstate`.
-- Model B's decision predicates are applied inside `useSeatMapPrototypeViewState` alongside
-  the quantity filter, so the venue map filters in step with the list. Sections with no
-  surviving listing paint as unavailable, exactly as the quantity filter makes them.
-- While a model-B question is active, `ListingsPanel` takes its order from an upstream
-  `rankIndex` and the sort control reads "Best Match" and is locked.
 - Price, Tickets, Perks and Zones are all real filters in the shared filter row, available
-  under **every** comparison model — A, B and off. They are applied in
+  under **every** comparison model — A, B, C and off. They are applied in
   `useSeatMapPrototypeViewState` through `matchesListingFilters` (`behavior/rules.ts`)
   alongside quantity, so one definition of "available to this buyer" drives the list, the
   pins, the seat assignments and the section paint. **Perks are AND** — two checked means a
@@ -79,20 +75,9 @@ like a bad import rather than an uninstalled package.
   and `SeatMapRoot`'s `zoneColorBySectionId` needed no change. The three zones are
   `lower-box` (sections 1–98), `club-reserved` (200–299) and `upper-out-infield` (300–400);
   996, 998 and 1000 are structural polygons and resolve to no zone.
-- Because a Best Match answer is itself a set of filters, changing a perk or zone **dismisses
-  and resets the active model-B question** (via `useDecisionTree`'s `reset`) and releases the
-  sort lock, while keeping the perk and zone selection. The wrapping happens on the callbacks
-  in `SeatMapRoot`, not in an effect watching filter state — that is what makes "changing a
-  filter resets, opening a menu doesn't" true.
 - New perks are derived from `hashString(listingId)`, not from the seeded `rng`.
   `createListingFromGroup` runs in a loop on a shared generator, so an extra draw anywhere
   in it shifts the next listing's price; a pinned price/dealScore test guards this.
-- A recommended listing is marked by a small badge over the card's seat view — "Best Match"
-  for rank 0, "Good Match" below it — and nothing else. The per-listing reason copy
-  (`DecisionQuestion.reason` and `recommendationReason`) is **deliberately unrendered**:
-  it is kept and tested so the writing survives the badge treatment. Do not document it as
-  something the card shows, and do not delete it as dead code — see
-  [DECISION_REASONS.md](./DECISION_REASONS.md), which also has the steps to bring it back.
 - The main map implementation lives in [src/app/components/MapLibreVenue.tsx](./src/app/components/MapLibreVenue.tsx).
 - Map rendering is MapLibre layer-driven, not SVG DOM-driven.
 - Pins are MapLibre `Marker` overlays with React content.
@@ -100,7 +85,6 @@ like a bad import rather than an uninstalled package.
 - Row and seat unavailable state is property-driven in the decorated detail GeoJSON.
 
 For availability-specific constraints, see [DETAIL_AVAILABILITY.md](./DETAIL_AVAILABILITY.md).
-For model B's kept-but-unrendered reason copy, see [DECISION_REASONS.md](./DECISION_REASONS.md).
 
 ## File Map
 
@@ -108,39 +92,22 @@ For model B's kept-but-unrendered reason copy, see [DECISION_REASONS.md](./DECIS
 src/app/routes.ts
 src/app/components/MapLibreVenue.tsx
 src/app/seatMap/components/SeatMapRoot.tsx
-src/app/seatMap/decisionTree/
-src/app/seatMap/compareTable/
-src/app/seatMap/modelD/
+src/app/seatMap/modelB/
+src/app/seatMap/modelC/
 src/app/seatMap/maplibre/
 src/app/seatMap/state/
 src/app/seatMap/mock/
 ```
 
-Model B (`src/app/seatMap/decisionTree/`):
-
-- `tree.ts` — the questions and their follow-ups, covered by `tree.test.ts`. **Placeholder
-  content**: which `Listing` fields each question keys off is provisional and expected to
-  change. There is deliberately no free-text entry — the buyer only ever picks from the
-  offered questions. A follow-up's `filter` is a pure per-listing predicate, so anything
-  about the *section around* a listing has to arrive as a field on the listing —
-  `sectionInventory` exists for exactly that.
-- `tree.test.ts` runs every shipped follow-up against the real generated model and fails any
-  that leaves fewer than 20 listings standing (10 with 2+ seats, the default quantity
-  filter). A chip a buyer can pick and get a blank map from is the failure mode it guards.
-- `ranking.ts` — pure filter-stack and ranking helpers, covered by `ranking.test.ts`.
-  `recommendationReason` has no caller by design; see [DECISION_REASONS.md](./DECISION_REASONS.md).
-- `useDecisionTree.ts` — selection and the loading beats.
-- `DecisionPanel.tsx` (desktop) / `DecisionSheet.tsx` (mobile) / `DecisionChips.tsx` (shared).
-
-Model C (`src/app/seatMap/compareTable/`):
+Model B (`src/app/seatMap/modelB/`):
 
 - `ComparisonTable.tsx` — the spec table: pinned attribute column, one scrolling column per saved
   listing; `layoutMode` narrows the columns so two show on a phone. Rows come from `rows.ts`
   (`COMPARE_ROWS`, `compareCell`); `arrivesBy.ts` and `VenueMiniPlan.tsx` feed cells. The table's
   first attribute row sits flush against the shell's sticky header — there is no spacer row.
-  **There is no Recommended badge.** It was removed, so `recommended.ts` and
-  `recommended.test.ts` are kept but have no caller — model C ranks nothing, and the table is
-  purely a side-by-side read. Do not document a badge, and do not re-add one without asking.
+  **There is no Recommended badge.** It was removed along with `recommended.ts` — model B
+  ranks nothing, and the table is purely a side-by-side read. Do not document a badge, and do
+  not re-add one without asking.
 - `CompareShell.tsx` — the modal (desktop) / sheet (mobile) frame, phase advanced on `animationend`.
 - `DetailSheet.tsx` (+ `DetailSheetHeader.tsx`, `DetailStickyBar.tsx`) — the mobile detail sheet
   with peek and expanded stops.
@@ -164,21 +131,14 @@ Important MapLibre files:
 - There is no `tier-N-primary` zone slug and no `ZONE_TIER_COLORS`. Both were vestigial:
   `getZoneColor` stripped the `-primary|-secondary|-tertiary` suffix before looking anything
   up, so three sub-tiers always painted one color.
-- The model-B `premium-perks` question counts **location** perks only — `front_of_section`,
-  `aisle`, `vip`, `food_and_drink`. `super_seller` and `ada_accessible` are filterable but do
-  not participate in that question's filter or ranking. ADA is a `Perk` so it can be filtered,
-  not because it is an upgrade — do not offer it as a decision-tree perk follow-up.
-- `Listing` carries three derived fields beyond `dealScore`, all computed without touching the
+- ADA is a `Perk` so it can be filtered, not because it is an upgrade.
+- `Listing` carries two derived fields beyond `dealScore`, both computed without touching the
   seeded `rng` (a new draw in `createListingFromGroup` shifts every later listing's price):
   `viewScore` (0–10, `model/viewScore.ts` — zone ceiling × row depth, front-of-section nudge,
-  obstruction penalty), `isObstructed` (hashed, ~8%) and `sectionInventory`
-  (`low | medium | high`, `model/inventory.ts` — quartiles of the venue's own seats-remaining
-  distribution, stamped after every section is built).
-- `best-view` ranks on `viewScore`, **not** on `-rowNumber`. That is what keeps a deep lower-box
-  listing ahead of a front-row upper-deck one.
-- The fourth question reads "What's going to sell out?" — not "What is about to go".
-- There is no deal-score follow-up at 10.0 and no view-score follow-up at 10.0: three listings
-  in the venue reach a 10.0 deal score, and the quantity filter empties that set.
+  obstruction penalty) and `isObstructed` (hashed, ~8%). Both are read — `viewScore` by model
+  C's compare row, `isObstructed` by both tables and `RailCard`. A third, `sectionInventory`
+  (`model/inventory.ts`), existed only for the decision tree's "what's going to sell out?"
+  question and was removed with it; do not reintroduce a field nothing renders.
 - Do not trust a single full-page headless screenshot diff of the map. The map container
   sits at a fractional offset (`top: 121.125px`), and Chrome's compositor rounds the WebGL
   layer's position inconsistently between runs — two captures of the *same* build can differ
@@ -191,28 +151,29 @@ Important MapLibre files:
 - The hover-intent hook defaults to `0ms` — effectively immediate — for map and listings-panel
   hover, not a 100ms or 200ms delay. It still accepts a per-caller `delayMs` override, but no
   current caller passes one.
-- There are three comparison models, selected by URL path, plus an off state. Model A is the
-  tray flow: listings are added from the ticket detail page's Compare chip and the tray
-  reopens from the compare button in the filter row. Model B is the decision tree: a
-  "Find my seats" chip opens a panel of plain-language questions that narrow and re-rank
-  both the list and the map. Models C and D are two different compare tables (see below).
-  Under model B and off, model A's Compare chip is hidden.
-  Model C is the compare table: listings are saved from the detail (a Compare chip on the
+- There are three comparison models, selected by URL path, plus an off state. **The decision
+  tree ("Find my seats") is gone** — its code, its route and its Best Match ranking were
+  removed, and the remaining models closed the lettering gap behind it: today's B is the spec
+  table that used to be C, and today's C is the carousel that used to be D. `/model-d` and any
+  other unknown path land on model A. Do not reintroduce `decisionTree/`, `rankIndex`,
+  `recommendedCount`, `loadingLabel` or the Best Match badge; `off` renders no compare chip.
+  Model A is the tray flow: listings are added from the ticket detail page's Compare chip and
+  the tray reopens from the compare button in the filter row.
+  Model B is the spec table: listings are saved from the detail (a Compare chip on the
   photo, a Save button in the mobile sticky bar), a snackbar offers Compare from the second
   save, and the table opens as a centered modal on desktop and a near-full-height sheet on
-  mobile. C is wired into `SeatMapRoot` behind `isModelC`. Where it departs from A:
+  mobile. B is wired into `SeatMapRoot` behind `isModelB`. Where it departs from A:
   `useComparison` reconciles against the *unfiltered* `model.listings`, so a saved column
-  survives the buyer narrowing filters (A and B drop it), and opening a filtered-out saved
+  survives the buyer narrowing filters (A and C drop it), and opening a filtered-out saved
   listing from the table *pins* it so the detail can show it; the filter-row chip reads
   "Compare (n)"; the mobile detail is a draggable `DetailSheet` over the live map rather
   than a full-screen overlay, with a header row, a sticky Save/Checkout bar and a local
   quantity (`sheetQuantity`) that does not touch the list's quantity filter; and saving
   raises a snackbar. `detailPhase` is advanced by the sheet's `onAnimationComplete` on
-  mobile only; desktop model C still uses the CSS `animationend` path like A and B. Saved
-  listings still get model A's compared-pin treatment on the map. Models B and off render
-  no compare chip.
+  mobile only; desktop model B still uses the CSS `animationend` path like A. Saved
+  listings still get model A's compared-pin treatment on the map.
   Do not document `compareEnabled` or `ComparisonRow` — those were removed.
-- **Model D** (`/model-d`, `src/app/seatMap/modelD/`) is an
+- **Model C** (`/model-c`, `src/app/seatMap/modelC/`) is an
   alternative to model A, built to be tested beside it. Its venue map, filters, listing model
   and pins are model A's, unchanged — drift there would contaminate the comparison.
   What differs:
@@ -225,13 +186,15 @@ Important MapLibre files:
     mobile (`CompareTableSheet`), both wrapping one `CompareTableSurface`. Columns keep
     their width and the table scrolls; a shortened cell would lose the comparison the table
     exists to make. Every column is built from `COMPARE_ROW_KEYS`, so a missing value is an
-    em-dash, never a missing row — `rows.test.ts` guards that alignment.
+    em-dash, never a missing row — `compareRows.test.ts` guards that alignment. The pinned label
+    column carries its own gutter (`LABEL_INSET`, counted into `LABEL_WIDTH`); flush to the
+    surface's edge the labels read clipped.
   - `useComparison` takes a `closeWhenEmpty` flag, because its auto-close would otherwise
-    shut model D's surface in the frame the chip opened it. Default `true` keeps model A's
+    shut model C's surface in the frame the chip opened it. Default `true` keeps model A's
     behaviour. The rule is `closesComparisonWhenEmpty`.
   - Mobile replaces the fixed map/list split with a **draggable drawer** resting at three
     detents — `full`, `default`, `cards` (`detents.ts`). The map takes the whole area under
-    model D and the drawer floats over it, resizing once per settle rather than per frame.
+    model C and the drawer floats over it, resizing once per settle rather than per frame.
   - **`drag` sits on the sheet, not on the handle**, with `dragListener={false}` and
     `useDragControls` so only the handle can *start* a gesture — a vertical gesture on the
     list still scrolls it. Putting `drag` on the handle translates the handle alone, tearing a
@@ -249,39 +212,108 @@ Important MapLibre files:
     Dragging back up starts from a vertical gesture on the carousel: `ListingsDrawer` claims
     the gesture only once it has moved 10px and is more vertical than horizontal, so a
     sideways swipe still belongs to the carousel.
-  - **Model D's map and drawer share one positioned region, and that region starts below the
+  - **Model C's map and drawer share one positioned region, and that region starts below the
     filter row.** The drawer is `absolute` to it, so `sheetTop`'s `0px` means "just under the
     chips" rather than "the top of the page" — which is what used to let the `full` detent
     cover the chip row. Bounds alone will not catch that regression; check occlusion with
     `document.elementFromPoint`.
-  - An **expanded rail card takes the full height of that region** (`EXPANDED_TOP = '0px'`).
-    Everything but the bottom bar scrolls: the seat view and the header row live *inside* the
-    scroll container, the Checkout/Compare bar is pinned outside it, and the close button is
-    absolute to the card so it survives the scroll.
+  - An **expanded rail card takes nearly all of that region, stopping 8% short of its top**
+    (`EXPANDED_TOP`, matching model B's `SHEET_SNAP.expanded`). Everything but the bottom bar
+    scrolls: the seat view and the header row live *inside* the scroll container, the
+    Checkout/Compare bar is pinned outside it, and the close button is absolute to the card so
+    it survives the scroll. The strip it leaves is scrimmed map — that is what makes it read
+    as a sheet over the venue, and the scrim has to be visible somewhere to do its job. Taken
+    to the full `0px` the card reads as a panel that replaced the map rather than a sheet over
+    it, and the drawer looks like it has an opaque background of its own.
   - A rail card is `RailCard`, **not** `ListingCard`. The list row is an 80px band with the
     seat view in a 100px lane, built to stack; a card alone over the map follows the
     reference's compact-card pattern instead — seat view full width across the top, perk
     badges over its lower edge, then a two-column info row with the zone accent closing its
-    left edge. `sheetTop.ts` carries the geometry (`RAIL_CARD_HEIGHT`, `RAIL_BOTTOM_GAP`);
-    the carousel keeps real space beneath it rather than running to the screen edge. Each card
-    carries its own close button — with no handle at this detent, that is the way back to the
-    vertical list. It is a *sibling* of the card button, not a child: nesting buttons is
-    invalid HTML and the inner one does not reliably fire.
-  - **The mobile map container tracks the drawer.** Its height is the drawer's own
-    `sheetTop`, so the venue stays centred in what the buyer can actually see instead of
-    behind the sheet; `map.resize()` runs once on settle, which preserves the centre point.
+    left edge. `sheetTop.ts` carries the geometry (`RAIL_CARD_HEIGHT`, `RAIL_TOP_GAP`,
+    `RAIL_BOTTOM_GAP`); the carousel keeps real space beneath it rather than running to the
+    screen edge, and `RAIL_TOP_GAP` is padding *inside* the scroller — a horizontal scroller
+    cannot leave `overflow-y` visible, so without it the selected card's ring and every card's
+    shadow are sliced off at the top edge. Each card
+    carries its own close button and, beside it, a **bookmark that is the save control** —
+    filled in the compared pin's pink when saved. With no bottom bar on the compact card, the
+    bookmark is how a listing joins the comparison from the rail. Both photo controls are
+    *siblings* of the card button, not children: nesting buttons is invalid HTML and the inner
+    one does not reliably fire.
+  - **The bookmark is the save control everywhere a listing can be saved.** `ExpandingCard`
+    carries the same one (absolute to the card, beside its close button, so it survives the
+    scroll) and its sticky bar is **Checkout alone, full width** — there is no Compare button
+    beside it; two controls for one action read as two decisions. The full-screen
+    `TicketDetailHeader` chip keeps its label ("Compare" / "Added") but its glyph is now the
+    same bookmark, outline morphing to filled, for models A, B and C alike — changing it in
+    one would have put A and C on different save languages.
+  - A rail set that **fits the viewport is centred**, not left at the edge inset: `CardRail`
+    takes `max(EDGE, (viewport - totalSize) / 2)`. One matching ticket parked at the left edge
+    reads as a list that was cut off.
+  - `RAIL_CARD_HEIGHT` is sized to the info row's **right** column — pill, "Fees Incl." and
+    the price, 64px of text plus 10px of air top and bottom. Sized to the left column instead
+    (section + row) the card's own `overflow-hidden` clips the price's last line.
+  - **The mobile map container tracks the drawer at `full` and `default`.** Its height is
+    the drawer's own `sheetTop`, so the venue stays centred in what the buyer can actually
+    see instead of behind the sheet; `map.resize()` runs once on settle, which preserves the
+    centre point. At the **`cards`** detent the container is instead `100%` — the canvas runs
+    full-bleed under the floating cards, because sized to the drawer's top the strip behind
+    them is the page's own white background and the cards read as sitting in a panel. The
+    venue still centres in the visible part: `handleDrawerSettled` sets camera padding
+    (`map.setPadding`, bottom `RAIL_STRIP_HEIGHT`) rather than refitting, which would throw
+    away the buyer's zoom.
+  - The map's info button sits **top-right** of the map region at `right-3 top-3`, at `z-[35]`
+    — above the pins, below the expanded card's scrim, so it dims with everything else rather
+    than floating bright over a ticket-detail sheet. The reset-map control cluster
+    (`top-4 left-4`) is on that same layer **on mobile C only** (`mapControlLayer` in
+    `SeatMapRoot`); at `z-[40]` it sat above the `z-[39]` scrim and stayed bright over the
+    sheet. Everywhere else — including desktop C — there is no scrim to get under, so it keeps
+    `z-[40]`. Both class names are written out in full because Tailwind only emits what it can
+    see in the source.
+  - **`mapArea` is built once and mounted in one of two places**: inside model C's positioned
+    map/drawer region on mobile, or directly in the row every other model uses. It was two
+    identical copies, which is how one of them came to be a z-index behind the other. Keep it
+    one element.
+  - `TicketDetailEventInfo`'s `divider` prop **defaults to `true`**, so `ExpandingCard` passes
+    `divider={false}` explicitly. Omitting it still drew a rule immediately under the "See all
+    tickets in this section" link, boxing the link between two hairlines. Model B's
+    `DetailSheet` passes `divider` on purpose and is left alone.
   - At the `cards` detent the list becomes a horizontal snap rail (`CardRail`, virtualized).
     **Tapping a price pin drops to `cards`** with that card centered: `SeatMapRoot` wraps the
     map's `onSelect` (`handleMapSelect`) rather than watching selection in an effect, since an
     effect cannot tell a pin tap from a row tap. The mobile full-screen detail overlay is
     therefore gated on `drawer.detent !== 'cards'`, not on `viewMode` alone.
+  - An **expanded card raises a scrim** over the rest of the page — the strip of map above it,
+    the filter row and the event header. Without it that live chrome butts straight up against
+    a ticket-detail surface. The scrim puts the card on its own layer and gives the buyer the
+    usual tap-outside way out. The drawer itself keeps no background at this detent; the white
+    belongs to `ExpandingCard`.
   - **A row tap in the vertical list still opens the full-screen `TicketDetail` page**, as in
-    model A. So mobile model D has two detail treatments, one per route in: the full-screen
+    model A. So mobile model C has two detail treatments, one per route in: the full-screen
     page from the list, and `ExpandingCard` from the rail — same information via the same
-    `TicketDetail*` components, different chrome. The card's Compare is an outline variant of
-    Checkout in a sticky bottom bar; the page keeps the floating pink chip.
+    `TicketDetail*` components, different chrome. The card gives its sticky bar to Checkout
+    and saves from the bookmark on the photo; the page keeps the floating chip.
   - `railListings.ts` mirrors `ListingsPanel`'s own section/row filter and sort for the rail.
     If the panel's rule changes, change this with it.
+  - **The rail and the vertical list are two renderings of one set.** Both read the *live*
+    selection, so dropping to the rail and raising the list back up never changes which
+    listings the buyer is looking at. `railSelection` — a copy of the selection frozen when
+    the drawer reached `cards` — is gone; it is what let the carousel drift out of step with
+    the map and left stale narrowing behind in list mode. Do not reintroduce it.
+  - **`handleRailCenter` must not narrow and must not toggle.** It marks the centred
+    listing (`setSelection`, `listingId`/`seatIds` only — never `sectionId`/`rowId`) and
+    eases the camera to that section at the buyer's own zoom. Going through
+    `viewState.handleSelect` was the sync bug: `handleSelect` *toggles*, so centring a card
+    in the already-selected section read as a second tap and cleared the selection, which
+    widened the rail, which scrolled to a card in another section, which selected that one.
+    It also returns `prev` unchanged when the listing is already selected, and `CardRail`
+    skips `scrollToIndex` when it is already resting on that card — the rail is derived from
+    the selection, so either write alone would loop scroll → settle → select → rebuild.
+    `navigateFn` is the wrong panner here: it zooms to row level, which flips `displayMode`
+    mid-swipe.
+  - The **reset-map control shows for a zoomed-in map, not only a selection**
+    (`canResetMap = hasActiveSelection || displayZoom >= ROW_ZOOM_MIN`). In carousel mode the
+    map is the whole screen, so a buyer who pinched in with nothing selected is the common
+    case, not the edge one.
   - `MAX_COMPARISON` stays 5, shared with model A. The Figma reference's 4 was another
     product's call.
 
@@ -300,7 +332,6 @@ Then add the new venue entry in:
 - [INTERACTION.md](./INTERACTION.md): current interaction and visual-state behavior
 - [DETAIL_AVAILABILITY.md](./DETAIL_AVAILABILITY.md): row/seat availability workflow
 - [ZONE_INVENTORY.md](./ZONE_INVENTORY.md): zone-only listing tiers (the `/zones` prototype)
-- [DECISION_REASONS.md](./DECISION_REASONS.md): model B's unrendered reason copy, and how to re-wire it
 - [MIXED_INVENTORY.md](./MIXED_INVENTORY.md): rules for listings with incomplete seat mapping (renderer-agnostic)
 - [VENUE_MAP_QA_TEST_CASES.md](./VENUE_MAP_QA_TEST_CASES.md): consolidated QA test plan by interaction area
 - [PRODUCT.md](./PRODUCT.md): brand personality, users, emotional goals, anti-references

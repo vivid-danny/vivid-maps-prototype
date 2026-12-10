@@ -1,5 +1,5 @@
 import type { Listing } from '../model/types';
-import type { ComparisonModel } from '../decisionTree/types';
+import type { ComparisonModel } from '../model/comparisonModel';
 
 // Maximum listings a buyer can hold in the comparison tray at once. The tray shows a
 // dotted placeholder for every slot still free, so this also sets how many it renders.
@@ -62,18 +62,15 @@ export function getPriceStats(listings: Listing[]): PriceStats | null {
 /**
  * Whether the filter row carries a Compare chip at all.
  *
- * Model A's chip reports a tray, and model C's a saved set: both appear once
- * there is something in them and read as state. Model D's chip is an entry
+ * Model A's chip reports a tray, and model B's a saved set: both appear once
+ * there is something in them and read as state. Model C's chip is an entry
  * point — comparison is a destination the buyer can always reach, so it is
  * always there and opens an empty state at zero. A disabled chip would answer
- * "why can't I press this?" with nothing.
- *
- * Model B's "Find my seats" trigger and model A's chip are mutually exclusive by
- * construction, and neither belongs under `off`.
+ * "why can't I press this?" with nothing. `off` carries none.
  */
 export function showsCompareChip(model: ComparisonModel, comparedCount: number): boolean {
-  if (model === 'd') return true;
-  if (model === 'a' || model === 'c') return comparedCount > 0;
+  if (model === 'c') return true;
+  if (model === 'a' || model === 'b') return comparedCount > 0;
   return false;
 }
 
@@ -83,21 +80,10 @@ export function showsCompareChip(model: ComparisonModel, comparedCount: number):
  * Model A: yes. Its chip vanishes at zero, so an open tray holding nothing is
  * unreachable and showing an empty shell is the worse end state.
  *
- * Model D: no. Its chip is always present and opens at zero deliberately — the
+ * Model C: no. Its chip is always present and opens at zero deliberately — the
  * table carries an empty state inviting the buyer to add tickets. Closing on
  * empty would shut the surface in the same frame the chip opened it.
  */
 export function closesComparisonWhenEmpty(model: ComparisonModel): boolean {
-  return model !== 'd';
-}
-
-/**
- * Whether "Clear all" should also close the surface.
- *
- * The same split as `closesComparisonWhenEmpty`, and for the same reason: under
- * model D the empty state is a destination, so clearing lands on it rather than
- * dismissing the surface the buyer just opened.
- */
-export function closesComparisonOnClearAll(model: ComparisonModel): boolean {
-  return model !== 'd';
+  return model !== 'c';
 }

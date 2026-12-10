@@ -19,7 +19,6 @@ function createListing(overrides: Pick<Listing, 'listingId' | 'sectionId' | 'sea
     dealScore: overrides.dealScore ?? 5,
     viewScore: overrides.viewScore ?? 5,
     isObstructed: overrides.isObstructed ?? false,
-    sectionInventory: overrides.sectionInventory ?? 'medium',
     quantityAvailable: overrides.quantityAvailable ?? 2,
     feePerTicket: overrides.feePerTicket ?? 1000,
     delivery: overrides.delivery ?? DELIVERY,

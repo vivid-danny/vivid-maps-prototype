@@ -3,13 +3,13 @@ import { SeatMapRoot } from './seatMap/components/SeatMapRoot';
 import { ZoneInventoryRoot } from './zoneInventory/ZoneInventoryRoot';
 import { Agentation } from 'agentation';
 import { PATH_BY_COMPARISON_MODEL, resolveCurrentRoute, type Route } from './routes';
-import type { ComparisonModel } from './seatMap/decisionTree/types';
+import type { ComparisonModel } from './seatMap/model/comparisonModel';
 
 /**
  * Prototypes share one entry point and are addressed by path: `/model-a`,
- * `/model-b` and `/off` select the comparison model, `/zones` is the separate
- * zone-inventory prototype. See `routes.ts` for why the model lives in the URL
- * rather than in config.
+ * `/model-b`, `/model-c` and `/off` select the comparison model, `/zones` is the
+ * separate zone-inventory prototype. See `routes.ts` for why the model lives in
+ * the URL rather than in config.
  */
 export default function App() {
   const [route, setRoute] = useState<Route>(resolveCurrentRoute);

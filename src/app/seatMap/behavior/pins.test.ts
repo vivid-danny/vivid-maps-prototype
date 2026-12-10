@@ -21,7 +21,6 @@ function createListing(overrides: Partial<Listing> = {}): Listing {
     dealScore: overrides.dealScore ?? 5,
     viewScore: overrides.viewScore ?? 5,
     isObstructed: overrides.isObstructed ?? false,
-    sectionInventory: overrides.sectionInventory ?? 'medium',
     quantityAvailable: overrides.quantityAvailable ?? 1,
     feePerTicket: overrides.feePerTicket ?? 1000,
     delivery: overrides.delivery ?? {

@@ -5,7 +5,6 @@ import { isAisleListing } from '../model/perks';
 import { buildRowFeatureId } from '../model/ids';
 import { ZONES, getZone } from '../model/zones';
 import { computeViewScore } from '../model/viewScore';
-import { sectionInventoryTiers } from '../model/inventory';
 import { getZoneColor } from '../config/themes';
 import type { Perk } from '../model/types';
 
@@ -247,17 +246,5 @@ describe('createManifestSeatMapModel derived listing metadata', () => {
         .map((listing) => listing.listingId),
     );
     expect(again).toEqual(new Set(obstructed.map((listing) => listing.listingId)));
-  });
-
-  it('stamps one section-inventory band across each section', () => {
-    const model = createManifestSeatMapModel();
-    const expected = sectionInventoryTiers(model.listingsBySection);
-    for (const [sectionId, listings] of model.listingsBySection) {
-      for (const listing of listings) {
-        expect(listing.sectionInventory).toBe(expected.get(sectionId));
-      }
-    }
-    const bands = new Set(model.listings.map((listing) => listing.sectionInventory));
-    expect(bands).toEqual(new Set(['low', 'medium', 'high']));
   });
 });

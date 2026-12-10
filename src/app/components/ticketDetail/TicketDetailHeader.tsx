@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Columns3, Plus } from 'lucide-react';
+import { ArrowLeft, Bookmark } from 'lucide-react';
 import type { LayoutMode } from '../../seatMap/model/types';
 import { MAX_COMPARISON } from '../../seatMap/behavior/comparison';
 
@@ -8,17 +7,12 @@ interface TicketDetailHeaderProps {
   sectionLabel: string;
   layoutMode: LayoutMode;
   onBack: () => void;
-  /** Models A and C's save-to-compare affordance. Hidden under model B and off. */
+  /** The save-to-compare affordance. Hidden under `off`, which has no comparison. */
   showCompare?: boolean;
   isCompared: boolean;
-  comparedCount: number;
   isComparisonFull: boolean;
   onToggleCompare: () => void;
-  onViewComparisons: () => void;
 }
-
-/** Keep in step with the .compare-tray-chip-- animations in styles/index.css. */
-const COMPARE_TRAY_CHIP_MS = 300;
 
 /**
  * Production floats these controls on the photo as white chips: 32px tall, 8px
@@ -35,36 +29,10 @@ export function TicketDetailHeader({
   onBack,
   showCompare = true,
   isCompared,
-  comparedCount,
   isComparisonFull,
   onToggleCompare,
-  onViewComparisons,
 }: TicketDetailHeaderProps) {
   const isAtCapacity = isComparisonFull && !isCompared;
-  // The tray chip has to outlive its own count to animate away, so it keeps the
-  // last non-zero count to label itself with while it slides back under Compare.
-  const [trayPhase, setTrayPhase] = useState<'absent' | 'entering' | 'open' | 'exiting'>(
-    comparedCount > 0 ? 'open' : 'absent',
-  );
-  const lastTrayCount = useRef(comparedCount);
-  if (comparedCount > 0) lastTrayCount.current = comparedCount;
-
-  useEffect(() => {
-    if (comparedCount > 0) {
-      setTrayPhase((phase) => (phase === 'absent' || phase === 'exiting' ? 'entering' : phase));
-      return;
-    }
-    setTrayPhase((phase) => (phase === 'absent' ? phase : 'exiting'));
-  }, [comparedCount]);
-
-  useEffect(() => {
-    if (trayPhase !== 'entering' && trayPhase !== 'exiting') return;
-    const settled = trayPhase === 'entering' ? 'open' : 'absent';
-    const timer = window.setTimeout(() => setTrayPhase(settled), COMPARE_TRAY_CHIP_MS);
-    return () => window.clearTimeout(timer);
-  }, [trayPhase]);
-
-  const trayCount = comparedCount > 0 ? comparedCount : lastTrayCount.current;
   // 288 is the production height at 375 wide; the desktop panel is narrower, so
   // the same photo there would eat the fold.
   const photoHeight = layoutMode === 'mobile' ? 288 : 220;
@@ -87,25 +55,6 @@ export function TicketDetailHeader({
       </button>
 
       <div className="absolute right-4 top-4 flex items-center gap-2">
-        {showCompare && trayPhase !== 'absent' && (
-          <button
-            type="button"
-            onClick={onViewComparisons}
-            aria-label={`View all ${trayCount} ${trayCount === 1 ? 'comparison' : 'comparisons'}`}
-            aria-hidden={trayPhase === 'exiting'}
-            title="View all comparisons"
-            className={`${CHIP} cursor-pointer bg-white text-ink hover:bg-surface-50 ${
-              trayPhase === 'entering'
-                ? 'compare-tray-chip--entering'
-                : trayPhase === 'exiting'
-                  ? 'compare-tray-chip--exiting'
-                  : ''
-            }`}
-          >
-            <Columns3 className="h-3.5 w-3.5" />
-            {trayCount}
-          </button>
-        )}
         {showCompare && (
         <button
           type="button"
@@ -121,16 +70,21 @@ export function TicketDetailHeader({
                 : 'cursor-pointer bg-white text-ink hover:bg-surface-50'
           }`}
         >
+          {/* A bookmark, outline to filled — the same save language model C's
+              rail card and expanded card use, so the gesture reads the same
+              wherever the buyer saves from. */}
           <span className="relative h-3.5 w-3.5 shrink-0">
-            <Plus
+            <Bookmark
               className={`compare-chip-glyph absolute inset-0 h-3.5 w-3.5 ${
                 isCompared ? 'scale-50 opacity-0' : 'scale-100 opacity-100'
               }`}
+              fill="none"
             />
-            <Check
+            <Bookmark
               className={`compare-chip-glyph absolute inset-0 h-3.5 w-3.5 ${
                 isCompared ? 'scale-100 opacity-100' : 'scale-50 opacity-0'
               }`}
+              fill="currentColor"
             />
           </span>
           {/* Both labels stay mounted to morph, so the collapsed one is hidden
