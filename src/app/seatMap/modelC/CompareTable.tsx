@@ -30,14 +30,31 @@ export interface CompareTableProps {
 
 /** Fixed, never shared-down. Mobile gets the wider column — fewer fit anyway. */
 const COLUMN_WIDTH: Record<LayoutMode, number> = { desktop: 200, mobile: 240 };
-/** Includes `LABEL_INSET` on each side, so the text keeps its own room. */
-const LABEL_WIDTH: Record<LayoutMode, number> = { desktop: 144, mobile: 136 };
+/**
+ * Includes `LABEL_INSET` on each side, so the text keeps its own room.
+ *
+ * Sized to the longest label ("Deal Score"/"View Score", ~68px at
+ * `text-caption font-medium`) plus the gutter — no wider. Every pixel here is
+ * taken from the listing columns beside it, and the labels are the one thing in
+ * the table that is read once rather than compared.
+ */
+const LABEL_WIDTH: Record<LayoutMode, number> = { desktop: 120, mobile: 112 };
 
 /** The label column's gutter. Flush to the surface's edge the labels read clipped. */
 const LABEL_INSET = 'pl-4 pr-2';
 
 /** Production's CTA heights, as the ticket detail uses them. */
 const CTA = 'h-9 w-full cursor-pointer rounded-[4px] text-small font-medium transition-colors';
+
+/**
+ * The foot of the pinned column, matching the CTA stack beside it exactly:
+ * `py-3` (12 + 12) around two `h-9` buttons with a `gap-1.5` between them.
+ *
+ * It has to be exact. The pinned column is `self-start`, so its height is its
+ * own content — one pixel short and the Checkout / View-on-map buttons of a
+ * scrolled column show through underneath the labels.
+ */
+const CTA_STACK_HEIGHT = 12 + 36 + 6 + 36 + 12;
 
 function CellValue({ value }: { value: CompareRowValue }) {
   if (value.kind === 'absent') {
@@ -77,7 +94,11 @@ export function CompareTable({
 
   const rowsByListing = listings.map((listing) => compareRows(listing));
 
-  const pinnedClass = `sticky left-0 z-10 shrink-0 bg-white ${
+  // `self-start`, not the flex default: a stretched item takes the *container's*
+  // cross size, and this table is taller than the surface it scrolls inside. At
+  // that height the white ran out partway down and the scrolled columns showed
+  // through the labels. Sized to its own content it covers the full table.
+  const pinnedClass = `sticky left-0 z-10 shrink-0 self-start bg-white ${
     isScrolled ? 'shadow-[2px_0_4px_rgba(4,9,44,0.06)]' : ''
   }`;
 
@@ -100,7 +121,7 @@ export function CompareTable({
             {COMPARE_ROW_LABELS[key]}
           </div>
         ))}
-        <div className="h-[84px]" />
+        <div style={{ height: CTA_STACK_HEIGHT }} />
       </div>
 
       {listings.map((listing, columnIndex) => {

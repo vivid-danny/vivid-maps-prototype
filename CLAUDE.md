@@ -147,6 +147,11 @@ Important MapLibre files:
   prefer a clipped per-element capture (`Page.captureScreenshot` with `clip`) which is stable.
   Cross-check state numerically — `getBoundingClientRect`, `__map.getCenter()/getZoom()`,
   marker `style.transform` — rather than reasoning from pixels alone.
+- Closing the ticket detail backs out to the **section**, not the row the listing sat in
+  (`handleBackToListings`). Both `ListingsPanel` and `railListings` narrow to `selection.rowId`
+  whenever it is set, so keeping it left the buyer on a one-row list at the moment they most
+  want the alternatives. The camera already eased to section level there; only the selection
+  was still carrying the row. The zone-row branch above it is deliberate and untouched.
 - Do not document row muting as `parentMuted` feature-state driven.
 - The hover-intent hook defaults to `0ms` — effectively immediate — for map and listings-panel
   hover, not a 100ms or 200ms delay. It still accepts a per-caller `delayMs` override, but no
@@ -188,7 +193,12 @@ Important MapLibre files:
     exists to make. Every column is built from `COMPARE_ROW_KEYS`, so a missing value is an
     em-dash, never a missing row — `compareRows.test.ts` guards that alignment. The pinned label
     column carries its own gutter (`LABEL_INSET`, counted into `LABEL_WIDTH`); flush to the
-    surface's edge the labels read clipped.
+    surface's edge the labels read clipped. `LABEL_WIDTH` is sized to the longest label and no
+    wider — every pixel is taken from the listing columns. That column is **`self-start`, not
+    stretched**: a stretched flex item takes the *container's* cross size, and the table is
+    taller than the surface it scrolls in, so its white ran out partway down and a scrolled
+    column's cells and Checkout / View-on-map buttons showed through the labels. Its foot
+    (`CTA_STACK_HEIGHT`) has to match the CTA stack beside it exactly.
   - `useComparison` takes a `closeWhenEmpty` flag, because its auto-close would otherwise
     shut model C's surface in the frame the chip opened it. Default `true` keeps model A's
     behaviour. The rule is `closesComparisonWhenEmpty`.
@@ -245,7 +255,9 @@ Important MapLibre files:
     beside it; two controls for one action read as two decisions. The full-screen
     `TicketDetailHeader` chip keeps its label ("Compare" / "Added") but its glyph is now the
     same bookmark, outline morphing to filled, for models A, B and C alike — changing it in
-    one would have put A and C on different save languages.
+    one would have put A and C on different save languages. The compared **map pin** carries
+    the same filled bookmark (`Pin.tsx`), not the old `Columns3` glyph: the pin is the map's
+    echo of a save, so it reads in the save language rather than the compare-table one.
   - A rail set that **fits the viewport is centred**, not left at the edge inset: `CardRail`
     takes `max(EDGE, (viewport - totalSize) / 2)`. One matching ticket parked at the left edge
     reads as a list that was cut off.

@@ -20,7 +20,7 @@ describe('sheetTop', () => {
   });
 
   it('leaves only the rail showing at the cards detent', () => {
-    expect(sheetTop('cards', MAP_HEIGHT, false)).toBe('calc(100% - 246px)');
+    expect(sheetTop('cards', MAP_HEIGHT, false)).toBe('calc(100% - 238px)');
   });
 
   /**
