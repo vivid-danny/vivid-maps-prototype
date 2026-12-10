@@ -326,6 +326,14 @@ Important MapLibre files:
     (`canResetMap = hasActiveSelection || displayZoom >= ROW_ZOOM_MIN`). In carousel mode the
     map is the whole screen, so a buyer who pinched in with nothing selected is the common
     case, not the edge one.
+  - **A save raises a confirmation pill 24px from the top of the viewport**, page-level at
+    `z-[70]` rather than inside the map/drawer region — a save from `ExpandingCard` would
+    otherwise be dimmed by that card's own `z-[39]` scrim. It is model B's `SaveSnackbar`,
+    same copy and timing, with `enterFrom="top"` so it descends rather than rises; which
+    models confirm a save is `showsSaveSnackbar` in `behavior/comparison.ts`. The bottom edge
+    was not available: the drawer holds it at `full`/`default`, the rail at `cards`, the
+    expanded card's Checkout bar when expanded. All three save controls route through one
+    `toggleCompareWithFeedback` in `SeatMapRoot` so they cannot drift apart on this.
   - `MAX_COMPARISON` stays 5, shared with model A. The Figma reference's 4 was another
     product's call.
 

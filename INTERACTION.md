@@ -618,3 +618,18 @@ Applies to `/model-b` only; models A, C and off are unchanged.
   while listing columns scroll. `Clear all` empties the saved set and closes the surface.
 - Saved listings are not removed when filters exclude them; they stay as table columns.
 - Choosing a column's listing closes the compare surface and opens that listing's detail.
+
+## Model C: Save Confirmation
+
+- Saving raises model B's snackbar (`showsSaveSnackbar` carries which models do): the first save
+  confirms, from the second it offers Compare, un-saving shows nothing, and it is suppressed while
+  the compare table is open. Same copy and timing as model B.
+- The pill sits 24px from the **top** of the viewport, not the bottom. Model C's bottom edge is
+  always occupied — the drawer at `full`/`default`, the floating rail at `cards`, the expanded
+  card's Checkout bar — and the top lands it just under the Compare chip whose count it reports.
+- It is page-level (`z-[70]`), not inside model C's map/drawer region, so a save from the expanded
+  card is not dimmed by that card's own `z-[39]` scrim.
+- Entering at the top, it descends into place (`save-snackbar--top`) rather than rising; rising at
+  the top edge reads as the toast leaving.
+- All three save controls behave identically — the rail card's bookmark, the expanded card's
+  bookmark, and the full-screen detail's chip.
