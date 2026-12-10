@@ -87,3 +87,41 @@ export function showsCompareChip(model: ComparisonModel, comparedCount: number):
 export function closesComparisonWhenEmpty(model: ComparisonModel): boolean {
   return model !== 'c';
 }
+
+/**
+ * Whether saving a listing raises a confirmation toast.
+ *
+ * Models B and C both save from a surface that closes, or from a control on a
+ * card the buyer is about to swipe past: the listing leaves the view in the
+ * same moment it is saved, so the toast is the only confirmation there is.
+ *
+ * Model A's tray animates the listing into a row the buyer can see, which says
+ * the same thing the toast would — and model A is the baseline the other two
+ * are tested against, so it keeps its silence. `off` has nothing to confirm.
+ */
+export function showsSaveSnackbar(model: ComparisonModel): boolean {
+  return model === 'b' || model === 'c';
+}
+
+/**
+ * What a save toggle should do to the confirmation toast.
+ *
+ * `raise` — the add lands, so confirm it.
+ * `dismiss` — the toggle removes. Nothing new is raised, and any pill still up
+ *   is cleared: in model C the same bookmark saves and un-saves, so a pill from
+ *   a second ago would be describing a listing that is no longer saved, and its
+ *   Compare action would open a table one column shorter than it implied.
+ * `none` — the model raises no toast, or the add is a no-op because the
+ *   comparison is already at `MAX_COMPARISON` (`toggleComparison` drops it
+ *   silently, so "Saved!" would be a lie).
+ */
+export type SaveFeedback = 'raise' | 'dismiss' | 'none';
+
+export function saveFeedbackForToggle(
+  model: ComparisonModel,
+  { isCompared, isFull }: { isCompared: boolean; isFull: boolean },
+): SaveFeedback {
+  if (!showsSaveSnackbar(model)) return 'none';
+  if (isCompared) return 'dismiss';
+  return isFull ? 'none' : 'raise';
+}

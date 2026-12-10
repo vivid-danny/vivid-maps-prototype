@@ -5,6 +5,8 @@ import {
   MAX_COMPARISON,
   closesComparisonWhenEmpty,
   showsCompareChip,
+  showsSaveSnackbar,
+  saveFeedbackForToggle,
   reconcileComparison,
   removeFromComparison,
   resolveComparedListings,
@@ -182,5 +184,60 @@ describe('closesComparisonWhenEmpty', () => {
    */
   it("leaves model C's surface open when empty", () => {
     expect(closesComparisonWhenEmpty('c')).toBe(false);
+  });
+});
+
+describe('showsSaveSnackbar', () => {
+  /**
+   * B saves from the detail and C from a bookmark on the photo; in both the
+   * listing leaves the buyer's view the moment it is saved, so a toast is the
+   * only confirmation available.
+   */
+  it('raises a save toast for models B and C', () => {
+    expect(showsSaveSnackbar('b')).toBe(true);
+    expect(showsSaveSnackbar('c')).toBe(true);
+  });
+
+  /**
+   * Model A's tray animates the listing into a visible row, which is the
+   * confirmation — a toast on top of it would say the same thing twice. `off`
+   * has no comparison to confirm into.
+   */
+  it('stays silent for model A and off', () => {
+    expect(showsSaveSnackbar('a')).toBe(false);
+    expect(showsSaveSnackbar('off')).toBe(false);
+  });
+});
+
+describe('saveFeedbackForToggle', () => {
+  const free = { isCompared: false, isFull: false };
+
+  it('raises a toast for an add that lands', () => {
+    expect(saveFeedbackForToggle('c', free)).toBe('raise');
+    expect(saveFeedbackForToggle('b', free)).toBe('raise');
+  });
+
+  /**
+   * `toggleComparison` silently no-ops past MAX_COMPARISON, so a toast here would
+   * say "Saved!" about a listing that was never added.
+   */
+  it('stays quiet for an add the full comparison will drop', () => {
+    expect(saveFeedbackForToggle('c', { isCompared: false, isFull: true })).toBe('none');
+  });
+
+  /**
+   * Un-saving does not raise — and in model C the same bookmark is tapped to save
+   * and to un-save, so a pill still reading "Saved!" from a second ago is now
+   * describing a listing that is gone. It is dismissed rather than left standing.
+   */
+  it('dismisses a standing toast when the toggle removes', () => {
+    expect(saveFeedbackForToggle('c', { isCompared: true, isFull: false })).toBe('dismiss');
+    expect(saveFeedbackForToggle('c', { isCompared: true, isFull: true })).toBe('dismiss');
+  });
+
+  it('never touches the toast under a model that has none', () => {
+    expect(saveFeedbackForToggle('a', free)).toBe('none');
+    expect(saveFeedbackForToggle('a', { isCompared: true, isFull: false })).toBe('none');
+    expect(saveFeedbackForToggle('off', free)).toBe('none');
   });
 });

@@ -1,23 +1,45 @@
 import { describe, expect, it } from 'vitest';
-import { FIRST_SAVE_MESSAGE, LATER_SAVE_MESSAGE, SNACKBAR_DISMISS_MS, buildSnackbar } from './useSaveSnackbar';
+import { SNACKBAR_DISMISS_MS, buildSnackbar, saveMessage } from './useSaveSnackbar';
+
+describe('saveMessage', () => {
+  /**
+   * `sectionLabel` is the bare number on `Listing`; every other surface renders it
+   * as "Section 348", so the banner says the same.
+   */
+  it('names the section that was saved', () => {
+    expect(saveMessage('348')).toBe('Saved Section 348 for comparison!');
+    expect(saveMessage('1000')).toBe('Saved Section 1000 for comparison!');
+  });
+
+  /** A zone-only or unlabelled listing still gets a sentence, not "Section  ". */
+  it('falls back to the sectionless line when there is no label', () => {
+    expect(saveMessage(null)).toBe('Saved for comparison!');
+    expect(saveMessage('')).toBe('Saved for comparison!');
+  });
+});
 
 describe('buildSnackbar', () => {
   it('says nothing when the save count drops to zero', () => {
-    expect(buildSnackbar(0)).toBeNull();
+    expect(buildSnackbar(0, '348')).toBeNull();
   });
 
-  it('offers no action on the first save', () => {
-    expect(buildSnackbar(1)).toMatchObject({ message: FIRST_SAVE_MESSAGE, actionLabel: null });
+  /**
+   * One format and one action for every save, whatever the count. A banner that
+   * changes its shape or drops its action between saves makes the buyer read it
+   * again to find out which kind this one is.
+   */
+  it('says the same thing on every save', () => {
+    for (const count of [1, 2, 5]) {
+      expect(buildSnackbar(count, '348')).toMatchObject({
+        message: 'Saved Section 348 for comparison!',
+        actionLabel: 'Compare',
+      });
+    }
   });
 
-  it('offers Compare from the second save on', () => {
-    expect(buildSnackbar(2)).toMatchObject({ message: LATER_SAVE_MESSAGE, actionLabel: 'Compare' });
-    expect(buildSnackbar(5)).toMatchObject({ message: LATER_SAVE_MESSAGE, actionLabel: 'Compare' });
-  });
-
-  it('ships the exact product copy and dismiss delay', () => {
-    expect(FIRST_SAVE_MESSAGE).toBe("Saved! Pick another and we'll line them up side by side.");
-    expect(LATER_SAVE_MESSAGE).toBe('Saved! Ready to compare whenever you are.');
-    expect(SNACKBAR_DISMISS_MS).toBe(4000);
+  it('ships the dismiss delay', () => {
+    // Three seconds: long enough to read one short line, and the banner carries no
+    // close button, so this timer is the only way out.
+    expect(SNACKBAR_DISMISS_MS).toBe(3000);
   });
 });

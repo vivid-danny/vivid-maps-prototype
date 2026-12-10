@@ -34,7 +34,11 @@ import { ROW_ZOOM_MIN, SEAT_ZOOM_MIN } from '../maplibre/constants';
 import { fitVenue } from '../maplibre/fitVenue';
 import { useSeatMapPrototypeViewState } from '../state/useSeatMapPrototypeViewState';
 import { useComparison } from '../state/useComparison';
-import { closesComparisonWhenEmpty } from '../behavior/comparison';
+import {
+  closesComparisonWhenEmpty,
+  saveFeedbackForToggle,
+  showsSaveSnackbar,
+} from '../behavior/comparison';
 import { useLayoutMode } from '../state/useLayoutMode';
 import { PrototypeControls } from './PrototypeControls';
 import type { ComparisonModel } from '../model/comparisonModel';
@@ -487,14 +491,56 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
 
   const { isCompared, isComparisonFull, comparedCount } = comparison;
 
+  /**
+   * The one save path for every control that can add a listing to the
+   * comparison — model B's detail, and all three of model C's (the rail card's
+   * bookmark, `ExpandingCard`'s bookmark and the detail chip). Routing them
+   * through one callback is what keeps C's three controls from drifting apart
+   * on which of them confirms a save. Toast only when the toggle adds; removing,
+   * or a comparison already at `MAX_COMPARISON`, raises nothing.
+   */
+  const toggleCompareWithFeedback = useCallback(
+    (listingId: string) => {
+      const feedback = saveFeedbackForToggle(comparisonModel, {
+        isCompared: isCompared(listingId),
+        isFull: isComparisonFull,
+      });
+      if (feedback === 'raise') {
+        // The banner names the section, so it is resolved from the *unfiltered*
+        // set: model B can save a listing the current filters exclude.
+        const saved = model.listings.find((l) => l.listingId === listingId);
+        notifySaved(comparedCount + 1, saved?.sectionLabel ?? null);
+      }
+      if (feedback === 'dismiss') dismissSnackbar();
+      handleToggleCompare(listingId);
+    },
+    [
+      comparisonModel,
+      handleToggleCompare,
+      isCompared,
+      isComparisonFull,
+      comparedCount,
+      notifySaved,
+      dismissSnackbar,
+      model.listings,
+    ],
+  );
+
+  /*
+   * The toast is hidden under an open comparison surface but its dismiss timer
+   * keeps running, so closing the surface inside those four seconds would replay
+   * the pill's entrance as if a fresh save had happened. Model C's chip is always
+   * in the filter row, so that round trip is one tap away at any moment.
+   */
+  const { isComparisonOpen } = comparison;
+  useEffect(() => {
+    if (isComparisonOpen) dismissSnackbar();
+  }, [isComparisonOpen, dismissSnackbar]);
+
   const handleToggleCompareFromDetail = useCallback(() => {
     if (!detailListingId) return;
-    // Toast only when this toggle adds; removing, or a full comparison, raises nothing.
-    if (isModelB && !isCompared(detailListingId) && !isComparisonFull) {
-      notifySaved(comparedCount + 1);
-    }
-    handleToggleCompare(detailListingId);
-  }, [detailListingId, handleToggleCompare, isModelB, isCompared, isComparisonFull, comparedCount, notifySaved]);
+    toggleCompareWithFeedback(detailListingId);
+  }, [detailListingId, toggleCompareWithFeedback]);
 
   // The detail's "See all tickets in this section" link: back to the list, with
   // the whole section selected rather than the single listing.
@@ -924,7 +970,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                   onRaiseDrawer={() => drawer.setDetent('default')}
                   comparedListingIds={comparedIdSet}
                   isComparisonFull={comparison.isComparisonFull}
-                  onToggleCompare={handleToggleCompare}
+                  onToggleCompare={toggleCompareWithFeedback}
                 />
               }
               expanded={
@@ -936,7 +982,7 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
                     initialQuantity={viewState.quantityFilter}
                     isCompared={comparison.isCompared(modelCExpandedListing.listingId)}
                     isComparisonFull={comparison.isComparisonFull}
-                    onToggleCompare={() => handleToggleCompare(modelCExpandedListing.listingId)}
+                    onToggleCompare={() => toggleCompareWithFeedback(modelCExpandedListing.listingId)}
                     onCollapse={drawer.collapse}
                     onSeeAllInSection={handleSeeAllInSection}
                   />
@@ -1116,17 +1162,28 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
         />
       </CompareShell>
 
-      {/* z-[70] sits under the z-[80] compare surface, so a toast raised while the
-          table is open would be hidden; saving happens from the detail anyway. */}
-      {isModelB && !comparison.isComparisonOpen && (
+      {/* Models B and C both confirm a save with this banner (`showsSaveSnackbar`).
+          It stays mounted whatever the comparison surface is doing — the effect
+          above dismisses it when the surface opens, so there is nothing left to
+          hide under z-[80], and unmounting the whole thing would cut the exit
+          animation short and tear down the live region with it.
+
+          Model C takes it edge to edge at the top, 8px clear of three edges: its
+          bottom is always occupied — the drawer at `full`/`default`, the floating
+          rail at `cards`, `ExpandingCard`'s Checkout bar when expanded — and full
+          width over the event header (mobile) or the site header (desktop) reads
+          as a page-level alert rather than as part of the chip row below it.
+          Page-level rather than mounted inside C's map/drawer region, so a save
+          from `ExpandingCard` is not dimmed by that card's own scrim. */}
+      {showsSaveSnackbar(comparisonModel) && (
         <SaveSnackbar
           snackbar={snackbar}
           onAction={() => {
             dismissSnackbar();
             comparison.openComparison();
           }}
-          onDismiss={dismissSnackbar}
-          className={isMobile ? 'bottom-24' : 'bottom-6'}
+          placement={isModelC ? 'top-full-bleed' : 'bottom-center'}
+          lifted={!isModelC && isMobile}
         />
       )}
 

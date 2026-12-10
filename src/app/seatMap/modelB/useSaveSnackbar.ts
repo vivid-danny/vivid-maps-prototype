@@ -1,26 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export const FIRST_SAVE_MESSAGE = "Saved! Pick another and we'll line them up side by side.";
-export const LATER_SAVE_MESSAGE = 'Saved! Ready to compare whenever you are.';
-export const SNACKBAR_DISMISS_MS = 4000;
+/**
+ * One format for every save, whatever the count and whichever control saved it.
+ * The banner used to say something different on the first save than on the ones
+ * after, which made the buyer read it again each time to work out which kind
+ * this one was — and the count it was keying off is already on the Compare chip.
+ *
+ * `sectionLabel` is the bare number on `Listing`; every other surface renders it
+ * as "Section 348", so the banner does too. A listing with no label — zone-only
+ * inventory — falls back to the sentence without it rather than printing
+ * "Section " with nothing after it.
+ */
+export function saveMessage(sectionLabel: string | null): string {
+  return sectionLabel ? `Saved Section ${sectionLabel} for comparison!` : 'Saved for comparison!';
+}
+export const SNACKBAR_DISMISS_MS = 3000;
 
 export interface SnackbarState {
   message: string;
-  /** 'Compare' from the second save on; null on the first. */
+  /** Always 'Compare'. Nullable so a future message can carry no action. */
   actionLabel: string | null;
   /** Bumped per save so a repeat message restarts the animation. */
   key: number;
 }
 
 /**
- * The rule, kept pure so it needs no renderer: un-saving (count 0) raises nothing,
- * the first save only confirms, and from the second save on the toast offers Compare
- * — it is the buyer's first natural way into the table.
+ * The rule, kept pure so it needs no renderer: un-saving (count 0) raises
+ * nothing, and every save raises the same banner — one message, one action.
+ *
+ * Every banner offers Compare, the first one included: it is the buyer's way
+ * into the tray, and an action that comes and goes between saves makes them
+ * check each time whether this is the kind they can act on. Opening a
+ * one-column table is a reachable, honest end state; model C's chip already
+ * opens an empty one by design.
  */
-export function buildSnackbar(savedCount: number): SnackbarState | null {
+export function buildSnackbar(savedCount: number, sectionLabel: string | null): SnackbarState | null {
   if (savedCount <= 0) return null;
-  if (savedCount === 1) return { message: FIRST_SAVE_MESSAGE, actionLabel: null, key: 0 };
-  return { message: LATER_SAVE_MESSAGE, actionLabel: 'Compare', key: 0 };
+  return { message: saveMessage(sectionLabel), actionLabel: 'Compare', key: 0 };
 }
 
 /**
@@ -45,9 +61,9 @@ export function useSaveSnackbar() {
   }, [clearTimer]);
 
   const notifySaved = useCallback(
-    (savedCount: number) => {
+    (savedCount: number, sectionLabel: string | null) => {
       clearTimer();
-      const next = buildSnackbar(savedCount);
+      const next = buildSnackbar(savedCount, sectionLabel);
       if (!next) {
         setSnackbar(null);
         return;

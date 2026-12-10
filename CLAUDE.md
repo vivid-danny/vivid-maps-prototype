@@ -326,6 +326,44 @@ Important MapLibre files:
     (`canResetMap = hasActiveSelection || displayZoom >= ROW_ZOOM_MIN`). In carousel mode the
     map is the whole screen, so a buyer who pinched in with nothing selected is the common
     case, not the edge one.
+  - **A save raises a confirmation banner edge to edge at the top**, 8px clear of the top,
+    left and right edges (`placement="top-full-bleed"`), page-level at `z-[70]` rather than
+    inside the map/drawer region — a save from `ExpandingCard` would otherwise be dimmed by
+    that card's own `z-[39]` scrim. It is model B's `SaveSnackbar`, same copy and timing;
+    which models confirm a save is `showsSaveSnackbar` in `behavior/comparison.ts`. The
+    bottom edge was not available: the drawer holds it at `full`/`default`, the rail at
+    `cards`, the expanded card's Checkout bar when expanded. It lands **over the event
+    header** on mobile and the site header on desktop — above the filter row, not tucked
+    under the Compare chip. Full width is also what keeps it legible on desktop, where a
+    centred pill sat on the site's navy promo strip and lost its figure/ground. All three save controls route through one `toggleCompareWithFeedback` in
+    `SeatMapRoot`, which reads `saveFeedbackForToggle`: an add raises, a remove *dismisses*
+    any pill still standing (the same bookmark does both, so a stale "Saved!" would be
+    describing a listing that is gone), and an add at `MAX_COMPARISON` does nothing because
+    `toggleComparison` drops it silently. Opening the comparison surface dismisses the pill
+    too — it is hidden under the surface but its timer keeps running, so a close inside four
+    seconds replayed the entrance as if a new save had happened. **Every banner says the same
+    thing and offers the same action** (`saveMessage(sectionLabel)` + `'Compare'`,
+    `buildSnackbar`), the first save included and whichever control saved it — copy or an
+    action that comes and goes between saves makes the buyer read the banner again to work
+    out which kind this one is, and the count it used to key off is already on the Compare
+    chip. The copy is "Saved Section 348 for comparison!", resolved from the **unfiltered**
+    `model.listings` because model B can save a listing the current filters exclude, and
+    falling back to "Saved for comparison!" for a listing with no section label. The message
+    is `truncate`d: it is as long as the longest section label, and wrapping would grow the
+    banner and shift the Compare button down mid-save. There is one toast in the prototype;
+    do not add a second string for it.
+  - **Banners stack, they do not share the row.** The live region is a `grid` and every
+    banner sits at `[grid-area:1/1]`, so a save during the previous one's exit overlaps it
+    rather than splitting the width — as flex siblings the copy wrapped mid-exit. The
+    incoming banner is later in the DOM, so it paints over the outgoing one. The banner has **no close
+    button** — it clears itself after 3s (`SNACKBAR_DISMISS_MS`) and animating out is the
+    reverse of animating in, which is why `SaveSnackbar` is a `motion` component inside an
+    `AnimatePresence` rather than a CSS keyframe: the CSS could not hold the outgoing banner
+    one frame past the state that described it. 8px radius, not a pill — fully rounded it read
+    as something to press. `SaveSnackbar` takes one `placement` prop rather than separate
+    offset, width and direction props: a banner pinned to the top that rises from below
+    reads as leaving, and one pinned 8px from both side edges has to fill the width between
+    them, so the three travel together and a mismatched combination is not representable.
   - `MAX_COMPARISON` stays 5, shared with model A. The Figma reference's 4 was another
     product's call.
 
