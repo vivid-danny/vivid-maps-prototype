@@ -204,26 +204,6 @@
   animation: compareModalOut var(--detail-slide-duration) var(--detail-slide-easing-out) forwards;
 }
 
-/* Save snackbar: a short rise-and-fade on the page-level ease-out. The pill is
-   remounted per save (keyed), so a repeat message replays it. */
-@keyframes saveSnackbarIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-.save-snackbar {
-  animation: saveSnackbarIn 200ms ease-out both;
-}
-
-/* Model C's pill enters at the top of the viewport, so it descends into place.
-   Rising from below at the top edge reads as the toast leaving, not arriving. */
-@keyframes saveSnackbarInFromTop {
-  from { opacity: 0; transform: translateY(-8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-.save-snackbar--top {
-  animation: saveSnackbarInFromTop 200ms ease-out both;
-}
-
 .compare-backdrop--entering {
   animation: compareBackdropIn 200ms ease-out forwards;
 }
@@ -237,10 +217,6 @@
   .compare-modal--entering,
   .compare-modal--exiting {
     animation-duration: 0.01ms;
-  }
-  .save-snackbar,
-  .save-snackbar--top {
-    animation: none;
   }
 }
 

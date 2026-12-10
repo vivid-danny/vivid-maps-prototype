@@ -340,7 +340,12 @@ Important MapLibre files:
     describing a listing that is gone), and an add at `MAX_COMPARISON` does nothing because
     `toggleComparison` drops it silently. Opening the comparison surface dismisses the pill
     too — it is hidden under the surface but its timer keeps running, so a close inside four
-    seconds replayed the entrance as if a new save had happened.
+    seconds replayed the entrance as if a new save had happened. The banner has **no close
+    button** — it clears itself after 3s (`SNACKBAR_DISMISS_MS`) and animating out is the
+    reverse of animating in, which is why `SaveSnackbar` is a `motion` component inside an
+    `AnimatePresence` rather than a CSS keyframe: the CSS could not hold the outgoing banner
+    one frame past the state that described it. 8px radius, not a pill — fully rounded it read
+    as something to press.
   - `MAX_COMPARISON` stays 5, shared with model A. The Figma reference's 4 was another
     product's call.
 

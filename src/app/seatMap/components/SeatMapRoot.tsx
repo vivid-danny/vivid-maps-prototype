@@ -1156,9 +1156,11 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
         />
       </CompareShell>
 
-      {/* Models B and C both confirm a save with this pill (`showsSaveSnackbar`).
-          z-[70] sits under the z-[80] compare surface, so a toast raised while the
-          table is open would be hidden; it is suppressed there instead.
+      {/* Models B and C both confirm a save with this banner (`showsSaveSnackbar`).
+          It stays mounted whatever the comparison surface is doing — the effect
+          above dismisses it when the surface opens, so there is nothing left to
+          hide under z-[80], and unmounting the whole thing would cut the exit
+          animation short and tear down the live region with it.
 
           Model C puts it at the top: its bottom edge is always occupied — the
           drawer at `full`/`default`, the floating rail at `cards`,
@@ -1169,14 +1171,13 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
           reads as a page-level alert rather than as part of the chip row.
           Page-level rather than mounted inside C's map/drawer region, so a save
           from `ExpandingCard` is not dimmed by that card's own scrim. */}
-      {showsSaveSnackbar(comparisonModel) && !comparison.isComparisonOpen && (
+      {showsSaveSnackbar(comparisonModel) && (
         <SaveSnackbar
           snackbar={snackbar}
           onAction={() => {
             dismissSnackbar();
             comparison.openComparison();
           }}
-          onDismiss={dismissSnackbar}
           className={isModelC ? 'top-6' : isMobile ? 'bottom-24' : 'bottom-6'}
           enterFrom={isModelC ? 'top' : 'bottom'}
         />

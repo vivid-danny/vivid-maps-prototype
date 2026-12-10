@@ -612,8 +612,8 @@ Applies to `/model-b` only; models A, C and off are unchanged.
 - The sticky bar (Save / Checkout) counter-translates only across the peek-to-expanded range, so it
   stays at the visible bottom while the sheet is at peek or moving between stops, and rides with the
   sheet while it opens, closes or is dragged below peek.
-- Saving: the first save shows a confirmation snackbar; from the second save it offers Compare.
-  Un-saving shows nothing. The snackbar is not shown while the compare surface is open.
+- Saving: the first save shows a confirmation banner; from the second save it offers Compare.
+  Un-saving dismisses it. The banner is not shown while the compare surface is open.
 - The compare surface is a centered modal (desktop) or a 92vh sheet (mobile). The label column is pinned
   while listing columns scroll. `Clear all` empties the saved set and closes the surface.
 - Saved listings are not removed when filters exclude them; they stay as table columns.
@@ -629,9 +629,13 @@ Applies to `/model-b` only; models A, C and off are unchanged.
   always occupied — the drawer at `full`/`default`, the floating rail at `cards`, the expanded
   card's Checkout bar. 24px puts it over the event header on mobile and the site header on
   desktop, above the filter row rather than inside it, so it reads as a page-level alert.
-- Un-saving dismisses a pill still standing rather than leaving it; an add refused because the
+- Un-saving dismisses a banner still standing rather than leaving it; an add refused because the
   comparison is already at `MAX_COMPARISON` raises nothing; and opening the compare surface
-  dismisses the pill, so closing it again does not replay the entrance.
+  dismisses the banner, so closing it again does not replay the entrance.
+- The banner has no close button. It auto-dismisses after 3s (`SNACKBAR_DISMISS_MS`), animating
+  out along the reverse of its entrance — 200ms, 8px of travel back toward the edge it came from.
+  Under reduced motion it fades without travel. The `role="status"` region stays mounted and empty
+  between saves.
 - It is page-level (`z-[70]`), not inside model C's map/drawer region, so a save from the expanded
   card is not dimmed by that card's own `z-[39]` scrim.
 - Entering at the top, it descends into place (`save-snackbar--top`) rather than rising; rising at

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export const FIRST_SAVE_MESSAGE = "Saved! Pick another and we'll line them up side by side.";
+export const FIRST_SAVE_MESSAGE = 'Saved! Pick another to compare side-by-side.';
 export const LATER_SAVE_MESSAGE = 'Saved! Ready to compare whenever you are.';
-export const SNACKBAR_DISMISS_MS = 4000;
+export const SNACKBAR_DISMISS_MS = 3000;
 
 export interface SnackbarState {
   message: string;

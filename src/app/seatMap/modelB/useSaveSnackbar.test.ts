@@ -16,8 +16,10 @@ describe('buildSnackbar', () => {
   });
 
   it('ships the exact product copy and dismiss delay', () => {
-    expect(FIRST_SAVE_MESSAGE).toBe("Saved! Pick another and we'll line them up side by side.");
+    expect(FIRST_SAVE_MESSAGE).toBe('Saved! Pick another to compare side-by-side.');
     expect(LATER_SAVE_MESSAGE).toBe('Saved! Ready to compare whenever you are.');
-    expect(SNACKBAR_DISMISS_MS).toBe(4000);
+    // Three seconds: long enough to read one short line, and the banner carries no
+    // close button, so this timer is the only way out.
+    expect(SNACKBAR_DISMISS_MS).toBe(3000);
   });
 });
