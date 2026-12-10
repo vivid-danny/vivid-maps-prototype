@@ -19,7 +19,6 @@ function createListing(overrides: Partial<Listing> = {}): Listing {
     dealScore: overrides.dealScore ?? 5.5,
     viewScore: overrides.viewScore ?? 5,
     isObstructed: overrides.isObstructed ?? false,
-    sectionInventory: overrides.sectionInventory ?? 'medium',
     quantityAvailable: overrides.quantityAvailable ?? 2,
     feePerTicket: overrides.feePerTicket ?? 1000,
     delivery: overrides.delivery ?? {
@@ -64,10 +63,8 @@ describe('rowless listing copy', () => {
         initialQuantity={2}
         onBack={() => undefined}
         isCompared={false}
-        comparedCount={0}
         isComparisonFull={false}
         onToggleCompare={() => undefined}
-        onViewComparisons={() => undefined}
       />,
     );
 

@@ -47,7 +47,7 @@ export function useComparison(listings: Listing[], closeWhenEmpty = true) {
     setIsComparisonOpen(false);
   }, []);
 
-  /** Clears the set but leaves the surface open — model D's empty state. */
+  /** Clears the set but leaves the surface open — model C's empty state. */
   const clearComparedListings = useCallback(() => {
     setComparedIds([]);
   }, []);
@@ -56,7 +56,7 @@ export function useComparison(listings: Listing[], closeWhenEmpty = true) {
   const closeComparison = useCallback(() => setIsComparisonOpen(false), []);
 
   // Nothing left to compare — close the modal/sheet rather than show an empty shell.
-  // Model D opts out (`closesComparisonWhenEmpty`): its chip is always present and
+  // Model C opts out (`closesComparisonWhenEmpty`): its chip is always present and
   // opens at zero on purpose, so the surface shows an empty state instead.
   useEffect(() => {
     if (closeWhenEmpty && isComparisonOpen && comparedIds.length === 0) {

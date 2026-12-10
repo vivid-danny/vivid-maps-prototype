@@ -8,14 +8,14 @@ function props(overrides: Partial<Parameters<typeof FilterChips>[0]> = {}) {
 
 describe('FilterChips compare chip', () => {
   it('shows no compare chip before anything is saved', () => {
-    for (const model of ['a', 'c'] as const) {
+    for (const model of ['a', 'b'] as const) {
       expect(renderToStaticMarkup(<FilterChips {...props({ comparisonModel: model, comparedCount: 0 })} />))
         .not.toContain('Compare');
     }
   });
 
-  it('names the chip with its count under model C', () => {
-    expect(renderToStaticMarkup(<FilterChips {...props({ comparisonModel: 'c', comparedCount: 2 })} />))
+  it('names the chip with its count under model B', () => {
+    expect(renderToStaticMarkup(<FilterChips {...props({ comparisonModel: 'b', comparedCount: 2 })} />))
       .toContain('Compare (2)');
   });
 
@@ -54,14 +54,12 @@ describe('FilterChips compare chip', () => {
     expect(compare).toBeGreaterThan(zones);
   });
 
-  it('shows no compare chip under model B or off', () => {
-    // aria-label and title appear in either model's chip, so their absence proves
-    // no compare chip rendered at all, not just no model-C label.
-    for (const model of ['b', 'off'] as const) {
-      const html = renderToStaticMarkup(<FilterChips {...props({ comparisonModel: model, comparedCount: 2 })} />);
-      expect(html).not.toContain('Compare (2)');
-      expect(html).not.toContain('aria-label="Compare 2 listings"');
-      expect(html).not.toContain('title="Open comparison"');
-    }
+  it('shows no compare chip under off', () => {
+    // aria-label and title appear in every model's chip, so their absence proves
+    // no compare chip rendered at all, not just no named label.
+    const html = renderToStaticMarkup(<FilterChips {...props({ comparisonModel: 'off', comparedCount: 2 })} />);
+    expect(html).not.toContain('Compare (2)');
+    expect(html).not.toContain('aria-label="Compare 2 listings"');
+    expect(html).not.toContain('title="Open comparison"');
   });
 });

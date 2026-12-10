@@ -1,14 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
-import { Sparkles } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { Listing, SelectionState, HoverState, SortBy } from '../seatMap/model/types';
 import { ListingCard } from './ListingCard';
 import { usePolePosition } from './usePolePosition';
 import { SortSelect, type SelectOption } from './chrome/Select';
 
-/** The two orders a buyer can ask for. "Best Match" is not here — it is imposed
- *  upstream by a model-B question, not chosen, and locks the control. */
+/** The two orders a buyer can ask for. */
 const SORT_OPTIONS: ReadonlyArray<SelectOption<SortBy>> = [
   { value: 'price', label: 'Lowest Price' },
   { value: 'dealScore', label: 'Deal Score' },
@@ -37,26 +34,6 @@ interface ListingsPanelProps {
    */
   hasActiveFilters?: boolean;
   onClearFilters?: () => void;
-  /**
-   * listingId -> position in an upstream ranking. Present only while a model-B
-   * question is active: the question supplies the order, so `sortBy` steps aside
-   * and the header reads "Best Match".
-   */
-  rankIndex?: Map<string, number> | null;
-  /** How many of the listings on screen earn a Best Match badge. */
-  recommendedCount?: number;
-  /**
-   * Changes whenever the ranking changes, to replay the re-rank animation. The
-   * list fades and rises as a whole rather than staggering per card — a windowed
-   * list would re-fire a per-card stagger every time a row recycled on scroll.
-   */
-  rerankKey?: string | null;
-  /**
-   * Set while a model-B answer is being "worked out". The list is replaced by a
-   * spinner for the beat — swapping results in without it would land before the
-   * buyer had registered that anything happened.
-   */
-  loadingLabel?: string | null;
 }
 
 export function ListingsPanel({
@@ -74,10 +51,6 @@ export function ListingsPanel({
   onPolePosition,
   hasActiveFilters = false,
   onClearFilters,
-  rankIndex = null,
-  recommendedCount = 0,
-  rerankKey = null,
-  loadingLabel = null,
 }: ListingsPanelProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [containerMounted, setContainerMounted] = useState(false);
@@ -107,18 +80,13 @@ export function ListingsPanel({
 
   const sortedListings = useMemo(() => {
     const sorted = [...filteredListings];
-    // An active question owns the order — ranking the best matches to the top is
-    // the whole point of answering it, so it wins over the sort control.
-    if (rankIndex) {
-      const LAST = Number.MAX_SAFE_INTEGER;
-      sorted.sort((a, b) => (rankIndex.get(a.listingId) ?? LAST) - (rankIndex.get(b.listingId) ?? LAST));
-    } else if (sortBy === 'price') {
+    if (sortBy === 'price') {
       sorted.sort((a, b) => a.price - b.price);
     } else {
       sorted.sort((a, b) => b.dealScore - a.dealScore);
     }
     return sorted;
-  }, [filteredListings, sortBy, rankIndex]);
+  }, [filteredListings, sortBy]);
 
   /**
    * Production flags the cheapest listing in each section. Nothing in the model
@@ -161,7 +129,7 @@ export function ListingsPanel({
   return (
     <div className={`flex flex-col min-h-0 bg-white ${className}`}>
       {/* Header — Figma listings header: 24px row, Small/Bold count + borderless sort */}
-      {showHeader && !loadingLabel && (
+      {showHeader && (
       <div className="flex h-6 shrink-0 items-center gap-2 bg-white mb-4">
         <h2 className="min-w-0 flex-1 truncate text-small font-bold text-ink">
           {sortedListings.length} {sortedListings.length === 1 ? 'Listing' : 'Listings'}
@@ -171,14 +139,10 @@ export function ListingsPanel({
             </span>
           )}
         </h2>
-        {/* While a model-B question is active the order comes from an upstream
-            rankIndex, so the control reads "Best Match" and is locked. */}
         <SortSelect
           value={sortBy}
           options={SORT_OPTIONS}
           onChange={onSortByChange}
-          disabled={!!rankIndex}
-          lockedLabel="Best Match"
           ariaLabel="Sort listings"
         />
       </div>
@@ -189,29 +153,14 @@ export function ListingsPanel({
         ref={scrollContainerCallbackRef}
         className="scroll-gutter flex-1 overflow-y-auto"
       >
-        {loadingLabel ? (
-          <div className="flex h-full flex-col items-center justify-center gap-4 py-20">
-            <div className="flex items-center gap-2">
-              <motion.div
-                animate={{ rotate: 360 }}
-                transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-                className="size-6"
-              >
-                <Sparkles className="size-full text-[#CE3197]" />
-              </motion.div>
-              <p className="text-body font-medium text-ink-muted">{loadingLabel}</p>
-            </div>
-          </div>
-        ) : sortedListings.length === 0 ? (
+        {sortedListings.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-8 text-center">
             <p className="text-sm text-gray-400">
               {hasActiveFilters && onClearFilters
                 ? 'No tickets match these filters.'
-                : rankIndex
-                  ? 'No matches for this filter. Try a different option.'
-                  : selection.sectionId
-                    ? 'No tickets in this section'
-                    : 'No tickets available'}
+                : selection.sectionId
+                  ? 'No tickets in this section'
+                  : 'No tickets available'}
             </p>
             {hasActiveFilters && onClearFilters && (
               <button
@@ -224,11 +173,7 @@ export function ListingsPanel({
             )}
           </div>
         ) : (
-          <motion.div
-            key={rerankKey ?? 'unranked'}
-            initial={rerankKey ? { opacity: 0, y: 16 } : false}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, ease: 'easeOut' }}
+          <div
             style={{
               height: virtualizer.getTotalSize(),
               width: '100%',
@@ -252,9 +197,6 @@ export function ListingsPanel({
                 >
                   <ListingCard
                     listing={listing}
-                    recommendation={
-                      virtualRow.index < recommendedCount ? { rank: virtualRow.index } : null
-                    }
                     isSelected={listing.listingId === selection.listingId}
                     isHovered={listing.listingId === hoverState.listingId}
                     accentColor={zoneColorBySectionId.get(listing.sectionId) ?? null}
@@ -266,7 +208,7 @@ export function ListingsPanel({
                 </div>
               );
             })}
-          </motion.div>
+          </div>
         )}
       </div>
     </div>

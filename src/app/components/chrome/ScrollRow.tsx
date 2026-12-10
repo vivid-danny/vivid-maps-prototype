@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
  * A horizontally scrolling row with an arrow at each overflowing edge.
  *
  * The filter row holds between three and five chips depending on the
- * comparison model, and under model B they no longer fit the sidebar. Letting
+ * comparison model, and past four they no longer fit the sidebar. Letting
  * each chip keep its own width and scrolling the row is the only treatment
  * that never shortens a label — a buyer who has selected "Club Reserved"
  * should read "Club Reserved", not "Club Reser…" or "Zones (1)".

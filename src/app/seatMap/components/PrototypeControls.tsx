@@ -3,7 +3,7 @@ import type { DisplayMode } from '../model/types';
 import type { SeatMapConfig } from '../config/types';
 import { THEME_IDS, THEME_LABELS } from '../config/themes';
 import type { ThemeId } from '../config/themes';
-import type { ComparisonModel } from '../decisionTree/types';
+import type { ComparisonModel } from '../model/comparisonModel';
 
 interface PrototypeControlsProps {
   showControls: boolean;
@@ -22,14 +22,13 @@ interface PrototypeControlsProps {
   onResetConfig: () => void;
 }
 
-const COMPARISON_MODELS: readonly ComparisonModel[] = ['off', 'a', 'b', 'c', 'd'];
+const COMPARISON_MODELS: readonly ComparisonModel[] = ['off', 'a', 'b', 'c'];
 
 const COMPARISON_MODEL_LABELS: Record<ComparisonModel, string> = {
   off: 'Off',
   a: 'Model A',
   b: 'Model B',
   c: 'Model C',
-  d: 'Model D',
 };
 
 function ToggleGroup<T extends string>({

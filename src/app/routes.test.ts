@@ -10,7 +10,6 @@ describe('resolveRoute', () => {
     ['/model-a', 'a'],
     ['/model-b', 'b'],
     ['/model-c', 'c'],
-    ['/model-d', 'd'],
     ['/off', 'off'],
   ] as const)('maps %s to comparison model %s', (pathname, model) => {
     expect(resolveRoute(pathname, '')).toEqual({ prototype: 'seatMap', comparisonModel: model });
@@ -30,6 +29,15 @@ describe('resolveRoute', () => {
 
   it('falls through to model A for anything unrecognized', () => {
     expect(resolveRoute('/nope', '')).toEqual({ prototype: 'seatMap', comparisonModel: 'a' });
+  });
+
+  /**
+   * `/model-d` was the carousel prototype before the letters closed up, and the
+   * decision tree used to answer at a path of its own. Both are retired; links
+   * to them land on model A like any other unknown path, with no alias table.
+   */
+  it('lands retired paths on model A', () => {
+    expect(resolveRoute('/model-d', '').comparisonModel).toBe('a');
   });
 
   it('leaves unrelated query params alone', () => {

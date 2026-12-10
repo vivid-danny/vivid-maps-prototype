@@ -54,7 +54,7 @@ export function useSeatMapConfig({ initialConfig, resetConfig: resetConfigValue 
     }
 
     // Migration: listing card size is now fixed to the standard spec, and the
-    // comparison interaction-model toggle is gone (model B was retired).
+    // comparison model now comes from the URL, never from stored config.
     delete (stored as Record<string, unknown>).listingCardSize;
     delete (stored as Record<string, unknown>).comparisonModel;
 

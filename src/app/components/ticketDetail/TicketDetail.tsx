@@ -16,13 +16,11 @@ interface TicketDetailProps {
   onBack: () => void;
   /** Returns to the list with this listing's section selected. */
   onSeeAllInSection?: () => void;
-  /** Models A and C's save-to-compare affordance. Hidden under model B and off. */
+  /** The save-to-compare affordance. Hidden under `off`, which has no comparison. */
   showCompare?: boolean;
   isCompared: boolean;
-  comparedCount: number;
   isComparisonFull: boolean;
   onToggleCompare: () => void;
-  onViewComparisons: () => void;
   className?: string;
 }
 
@@ -35,10 +33,8 @@ export function TicketDetail({
   onSeeAllInSection,
   showCompare = true,
   isCompared,
-  comparedCount,
   isComparisonFull,
   onToggleCompare,
-  onViewComparisons,
   className = '',
 }: TicketDetailProps) {
   const isMobile = layoutMode === 'mobile';
@@ -53,10 +49,8 @@ export function TicketDetail({
           onBack={onBack}
           showCompare={showCompare}
           isCompared={isCompared}
-          comparedCount={comparedCount}
           isComparisonFull={isComparisonFull}
           onToggleCompare={onToggleCompare}
-          onViewComparisons={onViewComparisons}
         />
         <TicketDetailInfo
           listing={listing}

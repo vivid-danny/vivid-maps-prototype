@@ -64,11 +64,11 @@ type ViewMode = 'listings' | 'detail';
 - `listings`: map and listings panel are visible
 - `detail`: ticket detail overlay is visible
 
-Under model C (`/model-c`) the `detail` view is different on mobile: a draggable `DetailSheet`
+Under model B (`/model-b`) the `detail` view is different on mobile: a draggable `DetailSheet`
 (peek 60%, expanded 92% of the viewport) sits over the live map instead of a full-screen overlay,
 and the page behind only recedes once the sheet is expanded. Saved listings open in a
 `CompareShell` (centered modal on desktop, near-full-height sheet on mobile) holding the
-`ComparisonTable`; saved columns persist through filter changes. Source: `src/app/seatMap/compareTable/`.
+`ComparisonTable`; saved columns persist through filter changes. Source: `src/app/seatMap/modelB/`.
 
 The panel uses the existing `EMPTY_SELECTION` guard while detail is open so the background list does not collapse to a single listing.
 
@@ -80,11 +80,11 @@ config or localStorage. Three models plus an off state:
 | Path | Model | Comparison surface |
 |---|---|---|
 | `/`, `/model-a` | A — the tray | Right-hand panel of listing rows (`ComparisonView`) |
-| `/model-b` | B — the decision tree | n/a; a question panel narrows and re-ranks |
-| `/model-d` | D — the compare table | Modal (desktop) / 92dvh sheet (mobile), pinned label column |
+| `/model-b` | B — the spec table | `CompareShell` modal (desktop) / sheet (mobile) holding `ComparisonTable` |
+| `/model-c` | C — the carousel | Modal (desktop) / 92dvh sheet (mobile), pinned label column |
 | `/off` | none | n/a |
 
-Model D is an alternative to model A, built to be tested beside it, so it deliberately shares
+Model C is an alternative to model A, built to be tested beside it, so it deliberately shares
 model A's venue map, filters, listing model and pins. Beyond the table, it changes two things:
 the Compare chip is always present (and opens an empty state at zero), and on mobile the fixed
 map/list split becomes a drawer draggable between three detents — full-screen list, the default
@@ -92,7 +92,7 @@ split, and a horizontal rail of swipeable cards over a full-bleed map. A price-p
 the rail; a card there expands in place into ticket detail, while a row tap in the vertical list
 still opens the full-screen detail page.
 
-See `CLAUDE.md` for the implementation rules model D depends on.
+See `CLAUDE.md` for the implementation rules model C depends on.
 
 ## Availability Model
 
@@ -174,7 +174,8 @@ Pins are suppressed or replaced when selection or hover overlays would otherwise
 - [src/app/seatMap/maplibre/useMapSelectionSync.ts](/Users/daniel.lopez/vividseats/vivid-maps-prototype/src/app/seatMap/maplibre/useMapSelectionSync.ts)
 - [src/app/seatMap/maplibre/useFeatureState.ts](/Users/daniel.lopez/vividseats/vivid-maps-prototype/src/app/seatMap/maplibre/useFeatureState.ts)
 - [src/app/seatMap/maplibre/loadDecoratedDetailGeoJson.ts](/Users/daniel.lopez/vividseats/vivid-maps-prototype/src/app/seatMap/maplibre/loadDecoratedDetailGeoJson.ts)
-- `src/app/seatMap/modelD/` — model D's compare table, modal, sheet, mobile drawer, card rail and expanding card
+- `src/app/seatMap/modelB/` — model B's compare table, shell, mobile detail sheet and save snackbar
+- `src/app/seatMap/modelC/` — model C's compare table, modal, sheet, mobile drawer, card rail and expanding card
 
 ## Notes
 

@@ -1,4 +1,4 @@
-import type { ComparisonModel } from './seatMap/decisionTree/types';
+import type { ComparisonModel } from './seatMap/model/comparisonModel';
 
 /**
  * The path is the single source of truth for which comparison prototype is live.
@@ -24,7 +24,6 @@ const ROUTES: Record<string, Route> = {
   '/model-a': SEAT_MAP_A,
   '/model-b': { prototype: 'seatMap', comparisonModel: 'b' },
   '/model-c': { prototype: 'seatMap', comparisonModel: 'c' },
-  '/model-d': { prototype: 'seatMap', comparisonModel: 'd' },
   '/off': { prototype: 'seatMap', comparisonModel: 'off' },
   '/zones': { prototype: 'zones', comparisonModel: 'off' },
 };
@@ -34,7 +33,6 @@ export const PATH_BY_COMPARISON_MODEL: Record<ComparisonModel, string> = {
   a: '/model-a',
   b: '/model-b',
   c: '/model-c',
-  d: '/model-d',
   off: '/off',
 };
 

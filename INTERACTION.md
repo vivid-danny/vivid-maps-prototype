@@ -599,9 +599,9 @@ Visible result:
 - preserve rows-without-inventory visibility as unavailable, not hidden
 - preserve immediate row/seat availability when detail geometry appears
 
-## Model C: Detail Sheet And Compare Table
+## Model B: Detail Sheet And Compare Table
 
-Applies to `/model-c` only; models A, B and off are unchanged.
+Applies to `/model-b` only; models A, C and off are unchanged.
 
 - Mobile detail is a bottom sheet with two stops, peek (60% of viewport) and expanded (92%). Only the
   handle and header start a drag; content scrolls only at expanded; the map keeps pan and pinch above

@@ -16,16 +16,7 @@ interface UseSeatMapPrototypeViewStateParams {
   currentScale: number;
   setCurrentScale: Dispatch<SetStateAction<number>>;
   navigateFn: (sel: SelectionState, zoom?: number) => void;
-  /**
-   * Extra narrowing from the comparison model, applied alongside the quantity
-   * filter. Model B's decision tree answers arrive here rather than downstream
-   * so the venue map filters in step with the list — same path, one definition
-   * of what's on offer.
-   */
-  decisionPredicates?: Array<(listing: Listing) => boolean>;
 }
-
-const NO_PREDICATES: Array<(listing: Listing) => boolean> = [];
 
 const DEFAULT_QUANTITY = 2;
 
@@ -36,7 +27,6 @@ export function useSeatMapPrototypeViewState({
   currentScale,
   setCurrentScale,
   navigateFn,
-  decisionPredicates = NO_PREDICATES,
 }: UseSeatMapPrototypeViewStateParams) {
   const [selection, setSelection] = useState<SelectionState>(EMPTY_SELECTION);
   const [hoverState, setHoverState] = useState<HoverState>(EMPTY_HOVER);
@@ -76,8 +66,8 @@ export function useSeatMapPrototypeViewState({
         zones: zoneFilter,
         maxPrice,
         minDealScore,
-      }) && decisionPredicates.every((predicate) => predicate(listing)),
-    [quantityFilter, perkFilter, zoneFilter, maxPrice, minDealScore, decisionPredicates],
+      }),
+    [quantityFilter, perkFilter, zoneFilter, maxPrice, minDealScore],
   );
 
   // Replaced, never mutated — the memo chain downstream keys off set identity.

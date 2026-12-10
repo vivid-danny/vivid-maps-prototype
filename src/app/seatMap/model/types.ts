@@ -153,9 +153,6 @@ export interface PinData {
   seatIndex: number;  // 0-based seat index within row
 }
 
-/** How much is left in the section around a listing. See `model/inventory.ts`. */
-export type SectionInventory = 'low' | 'medium' | 'high';
-
 export type Perk = 'aisle' | 'front_of_section' | 'ada_accessible' | 'food_and_drink' | 'super_seller' | 'vip';
 
 // Listing data for the listings panel
@@ -174,8 +171,6 @@ export interface Listing {
   viewScore: number;
   /** A pole, a rail or a speaker in the sightline. */
   isObstructed: boolean;
-  /** Scarcity of the section around this listing, not of the listing itself. */
-  sectionInventory: SectionInventory;
   quantityAvailable: number;
   feePerTicket: number; // in cents
   delivery: DeliveryInfo;
