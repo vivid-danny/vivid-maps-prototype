@@ -10,6 +10,13 @@ interface SaveSnackbarProps {
    * on mobile the caller lifts it above the sticky bottom bar (e.g. `bottom-24`).
    */
   className?: string;
+  /**
+   * Which edge the pill animates in from. Separate from `className` because
+   * position is the caller's and entrance has to agree with it: a pill placed
+   * at the top that rises from below reads as leaving rather than arriving.
+   * Model B enters from the bottom; model C's top pill from the top.
+   */
+  enterFrom?: 'bottom' | 'top';
 }
 
 /**
@@ -18,7 +25,13 @@ interface SaveSnackbarProps {
  * without taking focus. `snackbar.key` remounts the pill so a repeat message
  * replays its entrance.
  */
-export function SaveSnackbar({ snackbar, onAction, onDismiss, className = 'bottom-6' }: SaveSnackbarProps) {
+export function SaveSnackbar({
+  snackbar,
+  onAction,
+  onDismiss,
+  className = 'bottom-6',
+  enterFrom = 'bottom',
+}: SaveSnackbarProps) {
   if (!snackbar) return null;
 
   return (
@@ -28,7 +41,7 @@ export function SaveSnackbar({ snackbar, onAction, onDismiss, className = 'botto
     >
       <div
         key={snackbar.key}
-        className="save-snackbar pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-ink py-2 pl-4 pr-2 text-caption text-white shadow-lg"
+        className={`save-snackbar ${enterFrom === 'top' ? 'save-snackbar--top' : ''} pointer-events-auto flex max-w-full items-center gap-3 rounded-full bg-ink py-2 pl-4 pr-2 text-caption text-white shadow-lg`}
       >
         <Check aria-hidden className="h-4 w-4 shrink-0" />
         <span className="min-w-0">{snackbar.message}</span>
