@@ -5,6 +5,7 @@ import {
   MAX_COMPARISON,
   closesComparisonWhenEmpty,
   showsCompareChip,
+  showsSaveSnackbar,
   reconcileComparison,
   removeFromComparison,
   resolveComparedListings,
@@ -182,5 +183,27 @@ describe('closesComparisonWhenEmpty', () => {
    */
   it("leaves model C's surface open when empty", () => {
     expect(closesComparisonWhenEmpty('c')).toBe(false);
+  });
+});
+
+describe('showsSaveSnackbar', () => {
+  /**
+   * B saves from the detail and C from a bookmark on the photo; in both the
+   * listing leaves the buyer's view the moment it is saved, so a toast is the
+   * only confirmation available.
+   */
+  it('raises a save toast for models B and C', () => {
+    expect(showsSaveSnackbar('b')).toBe(true);
+    expect(showsSaveSnackbar('c')).toBe(true);
+  });
+
+  /**
+   * Model A's tray animates the listing into a visible row, which is the
+   * confirmation — a toast on top of it would say the same thing twice. `off`
+   * has no comparison to confirm into.
+   */
+  it('stays silent for model A and off', () => {
+    expect(showsSaveSnackbar('a')).toBe(false);
+    expect(showsSaveSnackbar('off')).toBe(false);
   });
 });

@@ -87,3 +87,18 @@ export function showsCompareChip(model: ComparisonModel, comparedCount: number):
 export function closesComparisonWhenEmpty(model: ComparisonModel): boolean {
   return model !== 'c';
 }
+
+/**
+ * Whether saving a listing raises a confirmation toast.
+ *
+ * Models B and C both save from a surface that closes, or from a control on a
+ * card the buyer is about to swipe past: the listing leaves the view in the
+ * same moment it is saved, so the toast is the only confirmation there is.
+ *
+ * Model A's tray animates the listing into a row the buyer can see, which says
+ * the same thing the toast would — and model A is the baseline the other two
+ * are tested against, so it keeps its silence. `off` has nothing to confirm.
+ */
+export function showsSaveSnackbar(model: ComparisonModel): boolean {
+  return model === 'b' || model === 'c';
+}
