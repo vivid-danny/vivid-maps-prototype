@@ -24,9 +24,11 @@ export const RAIL_CARD_HEIGHT = 204;
  * Space under the carousel.
  *
  * The cards float over the map rather than sitting in a panel, so they need
- * air beneath them — run flush to the bottom edge they read as cut off.
+ * air beneath them — run flush to the bottom edge they read as cut off. Enough
+ * air to clear the edge and no more: at 32px the rail read as parked above the
+ * bottom of the screen rather than resting near it.
  */
-export const RAIL_BOTTOM_GAP = 32;
+export const RAIL_BOTTOM_GAP = 24;
 
 /**
  * Space above the carousel.

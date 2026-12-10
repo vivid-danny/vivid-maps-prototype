@@ -239,8 +239,14 @@ export function useSeatMapPrototypeViewState({
         return;
       }
     }
-    setSelection({ ...EMPTY_SELECTION, sectionId: selection.sectionId, rowId: selection.rowId });
-    navigateFn({ sectionId: selection.sectionId, rowId: selection.rowId, listingId: null, seatIds: [] }, 16);
+    // Back out to the *section*, not the row the listing happened to sit in.
+    // The listings panel and model C's rail both narrow to `rowId` when it is
+    // set, so keeping it left the buyer looking at a one-row list after
+    // closing a ticket they decided against — the moment they most want the
+    // alternatives. The camera was already easing to section level here
+    // (`rowId: null` below); only the selection was still carrying the row.
+    setSelection({ ...EMPTY_SELECTION, sectionId: selection.sectionId });
+    navigateFn({ sectionId: selection.sectionId, rowId: null, listingId: null, seatIds: [] }, 16);
   }, [selection, model.sectionDataById, navigateFn]);
 
   const handleHoverFromPanel = useCallback((listing: Listing | null) => {

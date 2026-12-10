@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import type { CSSProperties } from 'react';
-import { Columns3 } from 'lucide-react';
+import { Bookmark } from 'lucide-react';
 import type { InteractionState } from '../seatMap/behavior/visualState';
 import { resolveInteractionState } from '../seatMap/behavior/visualState';
 
@@ -161,7 +161,10 @@ export const Pin = memo(function Pin({ price, x, y, isSelected, selectedColor = 
           transition: useTransition ? 'background-color 200ms ease, color 200ms ease' : undefined,
         }}
       >
-        {isCompared && <Columns3 className="h-2.5 w-2.5 shrink-0" />}
+        {/* The bookmark, filled — the same glyph the rail card, the expanding
+            card and the ticket-detail chip use for saving. A compared pin is the
+            map's echo of that save, so it speaks the same language. */}
+        {isCompared && <Bookmark className="h-2.5 w-2.5 shrink-0" fill="currentColor" />}
         {showDealScore && (
           <span
             className="rounded-[2px] px-0.5 py-0.25 text-[8px] font-medium"
