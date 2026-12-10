@@ -332,8 +332,15 @@ Important MapLibre files:
     same copy and timing, with `enterFrom="top"` so it descends rather than rises; which
     models confirm a save is `showsSaveSnackbar` in `behavior/comparison.ts`. The bottom edge
     was not available: the drawer holds it at `full`/`default`, the rail at `cards`, the
-    expanded card's Checkout bar when expanded. All three save controls route through one
-    `toggleCompareWithFeedback` in `SeatMapRoot` so they cannot drift apart on this.
+    expanded card's Checkout bar when expanded. 24px lands it **over the event header**
+    on mobile and the site header on desktop — above the filter row, not tucked under the
+    Compare chip. All three save controls route through one `toggleCompareWithFeedback` in
+    `SeatMapRoot`, which reads `saveFeedbackForToggle`: an add raises, a remove *dismisses*
+    any pill still standing (the same bookmark does both, so a stale "Saved!" would be
+    describing a listing that is gone), and an add at `MAX_COMPARISON` does nothing because
+    `toggleComparison` drops it silently. Opening the comparison surface dismisses the pill
+    too — it is hidden under the surface but its timer keeps running, so a close inside four
+    seconds replayed the entrance as if a new save had happened.
   - `MAX_COMPARISON` stays 5, shared with model A. The Figma reference's 4 was another
     product's call.
 

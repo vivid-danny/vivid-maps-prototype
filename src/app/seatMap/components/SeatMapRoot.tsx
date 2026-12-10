@@ -34,7 +34,11 @@ import { ROW_ZOOM_MIN, SEAT_ZOOM_MIN } from '../maplibre/constants';
 import { fitVenue } from '../maplibre/fitVenue';
 import { useSeatMapPrototypeViewState } from '../state/useSeatMapPrototypeViewState';
 import { useComparison } from '../state/useComparison';
-import { closesComparisonWhenEmpty, showsSaveSnackbar } from '../behavior/comparison';
+import {
+  closesComparisonWhenEmpty,
+  saveFeedbackForToggle,
+  showsSaveSnackbar,
+} from '../behavior/comparison';
 import { useLayoutMode } from '../state/useLayoutMode';
 import { PrototypeControls } from './PrototypeControls';
 import type { ComparisonModel } from '../model/comparisonModel';
@@ -497,13 +501,35 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
    */
   const toggleCompareWithFeedback = useCallback(
     (listingId: string) => {
-      if (showsSaveSnackbar(comparisonModel) && !isCompared(listingId) && !isComparisonFull) {
-        notifySaved(comparedCount + 1);
-      }
+      const feedback = saveFeedbackForToggle(comparisonModel, {
+        isCompared: isCompared(listingId),
+        isFull: isComparisonFull,
+      });
+      if (feedback === 'raise') notifySaved(comparedCount + 1);
+      if (feedback === 'dismiss') dismissSnackbar();
       handleToggleCompare(listingId);
     },
-    [comparisonModel, handleToggleCompare, isCompared, isComparisonFull, comparedCount, notifySaved],
+    [
+      comparisonModel,
+      handleToggleCompare,
+      isCompared,
+      isComparisonFull,
+      comparedCount,
+      notifySaved,
+      dismissSnackbar,
+    ],
   );
+
+  /*
+   * The toast is hidden under an open comparison surface but its dismiss timer
+   * keeps running, so closing the surface inside those four seconds would replay
+   * the pill's entrance as if a fresh save had happened. Model C's chip is always
+   * in the filter row, so that round trip is one tap away at any moment.
+   */
+  const { isComparisonOpen } = comparison;
+  useEffect(() => {
+    if (isComparisonOpen) dismissSnackbar();
+  }, [isComparisonOpen, dismissSnackbar]);
 
   const handleToggleCompareFromDetail = useCallback(() => {
     if (!detailListingId) return;
@@ -1137,10 +1163,12 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
           Model C puts it at the top: its bottom edge is always occupied — the
           drawer at `full`/`default`, the floating rail at `cards`,
           `ExpandingCard`'s Checkout bar when expanded — and `top-6` lands it
-          24px down (matching `RAIL_BOTTOM_GAP`, the rail cards' own distance
-          from the screen edge), just under the Compare chip whose count it is
-          reporting. Page-level rather than inside C's map/drawer region, so a
-          save from `ExpandingCard` is not dimmed by that card's own scrim. */}
+          24px down, matching `RAIL_BOTTOM_GAP`, the rail cards' own distance
+          from the screen edge. That is over the event header on mobile and the
+          site header on desktop — above the filter row, not inside it, so it
+          reads as a page-level alert rather than as part of the chip row.
+          Page-level rather than mounted inside C's map/drawer region, so a save
+          from `ExpandingCard` is not dimmed by that card's own scrim. */}
       {showsSaveSnackbar(comparisonModel) && !comparison.isComparisonOpen && (
         <SaveSnackbar
           snackbar={snackbar}

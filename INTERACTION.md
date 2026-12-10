@@ -621,12 +621,17 @@ Applies to `/model-b` only; models A, C and off are unchanged.
 
 ## Model C: Save Confirmation
 
-- Saving raises model B's snackbar (`showsSaveSnackbar` carries which models do): the first save
-  confirms, from the second it offers Compare, un-saving shows nothing, and it is suppressed while
-  the compare table is open. Same copy and timing as model B.
+- Saving raises model B's snackbar (`showsSaveSnackbar` carries which models do, and
+  `saveFeedbackForToggle` what each toggle does to it): the first save confirms, from the second it
+  offers Compare, and it is suppressed while the compare table is open. Same copy and timing as
+  model B.
 - The pill sits 24px from the **top** of the viewport, not the bottom. Model C's bottom edge is
   always occupied — the drawer at `full`/`default`, the floating rail at `cards`, the expanded
-  card's Checkout bar — and the top lands it just under the Compare chip whose count it reports.
+  card's Checkout bar. 24px puts it over the event header on mobile and the site header on
+  desktop, above the filter row rather than inside it, so it reads as a page-level alert.
+- Un-saving dismisses a pill still standing rather than leaving it; an add refused because the
+  comparison is already at `MAX_COMPARISON` raises nothing; and opening the compare surface
+  dismisses the pill, so closing it again does not replay the entrance.
 - It is page-level (`z-[70]`), not inside model C's map/drawer region, so a save from the expanded
   card is not dimmed by that card's own `z-[39]` scrim.
 - Entering at the top, it descends into place (`save-snackbar--top`) rather than rising; rising at
