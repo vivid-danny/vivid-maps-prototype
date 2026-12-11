@@ -317,8 +317,6 @@ export function ZoneInventoryRoot() {
             priceRangeIndex={priceRangeIndex}
             onQuantityChange={setQuantity}
             onPriceRangeChange={setPriceRangeIndex}
-            sortBy={sortBy}
-            onSortByChange={setSortBy}
           />
           <ZonePanel
             variant="mobile"
