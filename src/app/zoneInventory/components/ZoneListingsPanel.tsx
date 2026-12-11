@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { HeaderText, ListingGroup, PanelModel, SortBy, ZoneListing } from '../types';
 import { ZoneListingCard } from './ZoneListingCard';
 import { SortSelect, type SelectOption } from '../../components/chrome/Select';
@@ -54,7 +54,7 @@ interface ZoneListingsPanelProps {
   onHoverListing: (listing: ZoneListing | null) => void;
   sortBy: SortBy;
   onSortByChange: (sortBy: SortBy) => void;
-  /** Mobile moves sort to the filter bar and lets the count scroll away. */
+  /** Mobile keeps the same pinned row, tightened to its column's rhythm. */
   isMobile?: boolean;
 }
 
@@ -65,9 +65,20 @@ interface ZoneListingsPanelProps {
  * row" beside the sort control, but inside the column scroll area it means
  * "shrink to nothing", which collapses the header to zero height.
  */
-function Header({ text, className }: { text: HeaderText; className?: string }) {
+function Header({
+  text,
+  className,
+  innerRef,
+}: {
+  text: HeaderText;
+  className?: string;
+  innerRef?: React.Ref<HTMLHeadingElement>;
+}) {
   return (
-    <h2 className={`min-w-0 truncate text-small font-bold text-ink ${className ?? ''}`}>
+    <h2
+      ref={innerRef}
+      className={`min-w-0 truncate text-small font-bold text-ink ${className ?? ''}`}
+    >
       {text.count}
       {text.detail && <span className="font-normal text-ink-secondary"> {text.detail}</span>}
     </h2>
@@ -80,17 +91,19 @@ function Group({
   lowestPriceLabels,
   onSelectListing,
   onHoverListing,
+  headerRef,
 }: {
   group: ListingGroup;
   selectedListingId: string | null;
   lowestPriceLabels: Map<string, string>;
   onSelectListing: (listing: ZoneListing) => void;
   onHoverListing: (listing: ZoneListing | null) => void;
+  headerRef?: React.Ref<HTMLHeadingElement>;
 }) {
   return (
     <section className="flex flex-col">
       {/* Tier 1 is already described by the results header above the list. */}
-      {group.tier === 2 && <Header text={group.header} className="pb-2" />}
+      {group.tier === 2 && <Header text={group.header} className="pb-2" innerRef={headerRef} />}
       <div className="flex flex-col gap-2">
         {group.listings.map((listing) => (
           <ZoneListingCard
@@ -125,26 +138,72 @@ export function ZoneListingsPanel({
   const isEmpty = model.totalVisible === 0;
   const lowestPriceLabels = useMemo(() => buildLowestPriceLabels(model), [model]);
 
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const zoneHeaderRef = useRef<HTMLHeadingElement | null>(null);
+  const [zoneHeaderPinned, setZoneHeaderPinned] = useState(false);
+
+  /*
+   * The pinned header is Tier 1's header, so it keeps describing the selected
+   * section long after Tier 2's listings are the only ones on screen. Once the
+   * zone group's own header scrolls up to the top of the list, the pinned row
+   * takes over its text — the standard sticky-section-header swap, which is why
+   * it happens at the crossing rather than part-way through the group: the
+   * inline header is leaving the viewport in the same frame, so the two are
+   * never both legible saying different things.
+   */
+  const syncPinnedHeader = useCallback(() => {
+    const scroller = scrollRef.current;
+    const header = zoneHeaderRef.current;
+    if (!scroller || !header) {
+      setZoneHeaderPinned(false);
+      return;
+    }
+    /*
+     * Strictly above, not level with: with Tier 1 empty the zone group's header
+     * is the first thing in the list, so a `<=` would swap on arrival and lose
+     * the "0 listings in Section 119" answer to what the buyer actually clicked.
+     */
+    const offset = header.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    setZoneHeaderPinned(offset < -0.5);
+  }, []);
+
+  // Filters and selection rebuild the list under a scroll position we keep.
+  useEffect(() => {
+    syncPinnedHeader();
+  }, [syncPinnedHeader, model]);
+
+  const showsZoneHeader = zoneHeaderPinned && model.alsoInZone !== null;
+  const pinnedHeader = showsZoneHeader && model.alsoInZone
+    ? model.alsoInZone.header
+    : model.resultsHeader;
+
   return (
     <div className={`flex min-h-0 flex-col bg-white ${className ?? ''}`}>
-      {/* Desktop pins the count and its sort control above the list. */}
-      {!isMobile && (
-        <div className="mb-4 flex h-6 shrink-0 items-center gap-2 bg-white">
-          <Header text={model.resultsHeader} className="flex-1" />
-          <SortSelect
-            value={sortBy}
-            options={SORT_OPTIONS}
-            onChange={onSortByChange}
-            ariaLabel="Sort listings"
-          />
-        </div>
-      )}
+      {/*
+       * The count and its sort control get their own row above the list on both
+       * widths. Mobile used to let the count scroll away with the listings and
+       * ride sort on the filter bar as an icon-only chip, but a count that
+       * scrolls off cannot hand over to the zone group's header — the swap is
+       * the whole point of pinning it — and a buyer on a phone is the one most
+       * likely to have scrolled past the section they picked.
+       */}
+      <div
+        className={`flex h-6 shrink-0 items-center gap-2 bg-white ${isMobile ? 'mb-3' : 'mb-4'}`}
+      >
+        <Header text={pinnedHeader} className="flex-1" />
+        <SortSelect
+          value={sortBy}
+          options={SORT_OPTIONS}
+          onChange={onSortByChange}
+          ariaLabel="Sort listings"
+        />
+      </div>
 
-      <div className="scroll-gutter flex flex-1 flex-col gap-5 overflow-y-auto pb-3">
-        {/* Mobile has no room to hold it: the count scrolls away with the list,
-            and sort lives on the filter bar instead. */}
-        {isMobile && <Header text={model.resultsHeader} className="shrink-0" />}
-
+      <div
+        ref={scrollRef}
+        onScroll={syncPinnedHeader}
+        className="scroll-gutter flex flex-1 flex-col gap-5 overflow-y-auto pb-3"
+      >
         {isEmpty && (
           <p className="py-8 text-center text-small text-ink-muted">
             No listings match these filters.
@@ -183,6 +242,7 @@ export function ZoneListingsPanel({
             lowestPriceLabels={lowestPriceLabels}
             onHoverListing={onHoverListing}
             onSelectListing={onSelectListing}
+            headerRef={zoneHeaderRef}
           />
         )}
       </div>

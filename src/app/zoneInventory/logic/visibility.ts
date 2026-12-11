@@ -77,9 +77,17 @@ function plural(n: number): string {
   return `${n} ${n === 1 ? 'listing' : 'listings'}`;
 }
 
-/** "in Longside Lower Central" for one zone, "in these zones" for several. */
+/**
+ * "in Longside Lower Central" for one zone, "in 2 zones" for several.
+ *
+ * Naming every zone would outrun the header's one truncating line, so the count
+ * stands in for the list — "these zones" said only that there was more than one
+ * and left the buyer to count the highlighted sections to find out how many.
+ */
 function zoneDetail(zoneIds: ZoneId[]): string {
-  return zoneIds.length === 1 ? `in ${ZONE_NAME[zoneIds[0]!]}` : 'in these zones';
+  return zoneIds.length === 1
+    ? `in ${ZONE_NAME[zoneIds[0]!]}`
+    : `in ${zoneIds.length} zones`;
 }
 
 /** Zones that contain at least one selected section. */

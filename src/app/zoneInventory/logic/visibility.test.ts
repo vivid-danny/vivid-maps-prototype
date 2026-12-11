@@ -112,7 +112,7 @@ describe('multi-select', () => {
     expect(zones).toEqual(new Set(['longside-lower-central', 'shortside-lower']));
     expect(model.alsoInZone!.header).toEqual({
       count: `${tier2.length} listings`,
-      detail: 'in these zones',
+      detail: 'in 2 zones',
     });
     expect(model.exact!.header).toEqual({ count: '10 listings', detail: 'in Sections 119, AL3' });
   });
@@ -216,7 +216,7 @@ describe('zone picked from the chips', () => {
     const model = buildPanelModel(ZONE_LISTINGS, [], NO_FILTER, 'price', ['vip', 'shortside-lower']);
     const zones = new Set(model.all!.map((l) => l.zoneId));
     expect(zones).toEqual(new Set(['vip', 'shortside-lower']));
-    expect(model.resultsHeader.detail).toBe('in these zones');
+    expect(model.resultsHeader.detail).toBe('in 2 zones');
   });
 
   it('includes both sectioned and zone-only inventory from the zone', () => {

@@ -37,7 +37,7 @@ Implemented in `logic/visibility.ts`, specified by `logic/visibility.test.ts`.
 |---|---|
 | Results header | `58 listings · 3 in Section 119` |
 | Group 1 header | none — the results header already names and counts the selection |
-| Group 2 header | `55 listings in Longside Lower Central` / `80 listings in these zones` |
+| Group 2 header | `55 listings in Longside Lower Central` / `80 listings in 2 zones` |
 | Empty Tier 1 | `No listings in Section 119`, followed by Group 2 |
 
 Headers follow the base prototype's pattern: the listing count is bold, the
@@ -46,10 +46,30 @@ remainder is `font-normal text-ink-secondary`.
 Quantity and price-range filters apply to both groups. Tier 1 being empty is
 never a dead end while the zone has inventory.
 
+The results header is pinned above the scrolling list, and it is Tier 1's
+header — so once the buyer scrolls into the zone group it would be describing
+listings that have left the screen. It **swaps to the zone group's header**
+(`27 listings in Longside Lower Central`) the moment that group's own inline
+header scrolls up past the top of the list, and swaps back on the way up: the
+standard sticky-section-header handoff, which is why it happens at the crossing
+rather than part-way through the group — the inline header is leaving the
+viewport in the same frame, so the two are never both legible saying different
+things. The comparison is strictly above, not level with: with Tier 1 empty the
+zone group's header is the first thing in the list, and swapping on arrival would
+lose the `0 listings in Section 119` answer to what the buyer actually clicked.
+
+**Both widths carry that row.** Mobile used to let the count scroll away with
+the listings and ride sort on the filter bar as an icon-only chip; a count that
+scrolls off cannot hand over to the zone group's header, and a buyer on a phone
+is the one most likely to have scrolled past the section they picked. The row is
+the desktop one, tightened to the mobile column's 12px rhythm, and the filter bar
+is quantity and price alone again.
+
 ### Sort
 
-Lowest Price or Deal Score, in the base prototype's header control. Sort runs
-**inside** each tier and never across them: the tier split is a relevance
+Lowest Price or Deal Score, in the base prototype's header control, on both
+widths — see the listings header row above. Sort runs **inside** each tier and
+never across them: the tier split is a relevance
 statement — the section the buyer picked comes first — so letting a sort
 interleave the groups would bury that section's own inventory beneath the zone's.
 Equal deal scores fall back to price. Sorting never changes a pin, which always
