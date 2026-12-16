@@ -197,8 +197,15 @@ Important MapLibre files:
     wider — every pixel is taken from the listing columns. That column is **`self-start`, not
     stretched**: a stretched flex item takes the *container's* cross size, and the table is
     taller than the surface it scrolls in, so its white ran out partway down and a scrolled
-    column's cells and Checkout / View-on-map buttons showed through the labels. Its foot
+    column's cells and Checkout / View-Details buttons showed through the labels. Its foot
     (`CTA_STACK_HEIGHT`) has to match the CTA stack beside it exactly.
+  - A column's second CTA is **View Details**, not "View on map" — it closes the table and
+    opens that listing's ticket detail (`handleViewFromComparison`). On mobile C at the
+    `cards` detent the detail is `ExpandingCard`, since the full-screen overlay is gated on
+    the detent, so that branch centres the card through `handleRailCenter` and expands it;
+    selecting alone closed the table onto a bare map. **The table carries no Price, Fees
+    or Deal Score row** — the column head above the rows already shows the price and the
+    `DealScorePill`, so a row repeated them; do not re-add any of the three.
   - `useComparison` takes a `closeWhenEmpty` flag, because its auto-close would otherwise
     shut model C's surface in the frame the chip opened it. Default `true` keeps model A's
     behaviour. The rule is `closesComparisonWhenEmpty`.

@@ -560,11 +560,19 @@ export function SeatMapRoot({ comparisonModel, onComparisonModelChange }: SeatMa
       setPinnedListing(listing);
       return;
     }
+    // Model C's mobile detail at the `cards` detent is `ExpandingCard`, not the
+    // full-screen page — that overlay is gated on the detent. Selecting alone
+    // would close the table onto a bare map, so expand the card as well.
+    if (isModelC && isMobile && drawer.detent === 'cards') {
+      handleRailCenter(listing);
+      drawer.expand(listing.listingId);
+      return;
+    }
     // handleSelectFromPanel toggles back to the list when the listing is already
     // open — skip it so "View" never closes the detail you're looking at.
     if (viewState.selection.listingId === listing.listingId && viewState.viewMode === 'detail') return;
     handleSelectFromPanel(listing);
-  }, [closeComparison, handleSelectFromPanel, isModelB, viewState.listings, viewState.selection.listingId, viewState.viewMode]);
+  }, [closeComparison, drawer, handleRailCenter, handleSelectFromPanel, isMobile, isModelB, isModelC, viewState.listings, viewState.selection.listingId, viewState.viewMode]);
 
   // Any selection change, or leaving the detail, drops the pinned listing.
   const { handleBackToListings } = viewState;

@@ -12,6 +12,7 @@ export interface CompareTableProps {
   zoneColorBySectionId: Map<string, string>;
   layoutMode: LayoutMode;
   onRemove: (listingId: string) => void;
+  /** Opens the listing's ticket detail. */
   onView: (listing: Listing) => void;
 }
 
@@ -33,7 +34,7 @@ const COLUMN_WIDTH: Record<LayoutMode, number> = { desktop: 200, mobile: 240 };
 /**
  * Includes `LABEL_INSET` on each side, so the text keeps its own room.
  *
- * Sized to the longest label ("Deal Score"/"View Score", ~68px at
+ * Sized to the longest label ("View Score", ~68px at
  * `text-caption font-medium`) plus the gutter — no wider. Every pixel here is
  * taken from the listing columns beside it, and the labels are the one thing in
  * the table that is read once rather than compared.
@@ -51,7 +52,7 @@ const CTA = 'h-9 w-full cursor-pointer rounded-[4px] text-small font-medium tran
  * `py-3` (12 + 12) around two `h-9` buttons with a `gap-1.5` between them.
  *
  * It has to be exact. The pinned column is `self-start`, so its height is its
- * own content — one pixel short and the Checkout / View-on-map buttons of a
+ * own content — one pixel short and the Checkout / View-Details buttons of a
  * scrolled column show through underneath the labels.
  */
 const CTA_STACK_HEIGHT = 12 + 36 + 6 + 36 + 12;
@@ -211,7 +212,7 @@ export function CompareTable({
                 onClick={() => onView(listing)}
                 className={`${CTA} border border-line bg-white text-ink hover:bg-surface-50`}
               >
-                View on map
+                View Details
               </button>
             </div>
           </div>

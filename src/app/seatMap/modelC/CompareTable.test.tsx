@@ -88,13 +88,14 @@ describe('CompareTable', () => {
     expect(markup).not.toContain('Row null');
   });
 
-  it('offers checkout and view-on-map per column', () => {
+  it('offers checkout and view-details per column', () => {
     const markup = renderToStaticMarkup(
       <CompareTable
         {...baseProps([createListing({ listingId: 'a' }), createListing({ listingId: 'b' })])}
       />,
     );
     expect(markup.split('Checkout').length - 1).toBe(2);
-    expect(markup.split('View on map').length - 1).toBe(2);
+    expect(markup.split('View Details').length - 1).toBe(2);
+    expect(markup).not.toContain('View on map');
   });
 });

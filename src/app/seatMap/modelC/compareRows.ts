@@ -1,5 +1,5 @@
 import type { Listing } from '../model/types';
-import { formatPrice, PERK_LABELS } from '../behavior/utils';
+import { PERK_LABELS } from '../behavior/utils';
 import { getZone } from '../model/zones';
 
 /**
@@ -12,9 +12,6 @@ import { getZone } from '../model/zones';
  * `compareRows.test.ts` guards it.
  */
 export const COMPARE_ROW_KEYS = [
-  'price',
-  'fees',
-  'dealScore',
   'viewScore',
   'sightline',
   'zone',
@@ -44,9 +41,6 @@ export interface CompareRow {
 
 /** What the pinned left column reads, per row. */
 export const COMPARE_ROW_LABELS: Record<CompareRowKey, string> = {
-  price: 'Price',
-  fees: 'Fees',
-  dealScore: 'Deal Score',
   viewScore: 'View Score',
   sightline: 'Sightline',
   zone: 'Zone',
@@ -62,12 +56,6 @@ const ABSENT: CompareRowValue = { kind: 'absent' };
 
 function valueFor(key: CompareRowKey, listing: Listing): CompareRowValue {
   switch (key) {
-    case 'price':
-      return text(formatPrice(listing.price));
-    case 'fees':
-      return text(formatPrice(listing.feePerTicket));
-    case 'dealScore':
-      return text(listing.dealScore.toFixed(1));
     case 'viewScore':
       return text(listing.viewScore.toFixed(1));
     // Named rather than scored: "Obstructed" is what a buyer is deciding about,

@@ -58,15 +58,17 @@ describe('compareRows', () => {
     expect(some!.value).toEqual({ kind: 'text', text: 'Aisle, VIP' });
   });
 
-  it('formats price and fees per ticket in dollars', () => {
-    const rows = compareRows(createListing({ price: 81000, feePerTicket: 8600 }));
-    expect(rows.find((r) => r.key === 'price')!.value).toEqual({ kind: 'text', text: '$810' });
-    expect(rows.find((r) => r.key === 'fees')!.value).toEqual({ kind: 'text', text: '$86' });
+  // Price, fees and the deal score all sit in the column head above the rows —
+  // the table does not repeat them as attributes.
+  it('carries no price, fees or deal-score row', () => {
+    const keys = compareRows(createListing()).map((r) => String(r.key));
+    expect(keys).not.toContain('price');
+    expect(keys).not.toContain('fees');
+    expect(keys).not.toContain('dealScore');
   });
 
   it('reads scores to one decimal', () => {
-    const rows = compareRows(createListing({ dealScore: 10, viewScore: 9.4 }));
-    expect(rows.find((r) => r.key === 'dealScore')!.value).toEqual({ kind: 'text', text: '10.0' });
+    const rows = compareRows(createListing({ viewScore: 9.4 }));
     expect(rows.find((r) => r.key === 'viewScore')!.value).toEqual({ kind: 'text', text: '9.4' });
   });
 
