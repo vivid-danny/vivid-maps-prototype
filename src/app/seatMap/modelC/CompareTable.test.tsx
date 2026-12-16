@@ -41,6 +41,18 @@ function baseProps(listings: Listing[]): CompareTableProps {
 }
 
 describe('CompareTable', () => {
+  it.each([
+    ['desktop' as const, 120],
+    ['mobile' as const, 112],
+  ])('insets %s snap positions past the pinned label column', (layoutMode, labelWidth) => {
+    const markup = renderToStaticMarkup(
+      <CompareTable {...baseProps([createListing()])} layoutMode={layoutMode} />,
+    );
+    // Without this, `scroll-snap-align: start` parks a listing column at
+    // scrollLeft 0 — behind the pinned labels.
+    expect(markup).toContain(`scroll-padding-left:${labelWidth}px`);
+  });
+
   it('renders one label cell per row key, once', () => {
     const markup = renderToStaticMarkup(<CompareTable {...baseProps([createListing()])} />);
     for (const label of Object.values(COMPARE_ROW_LABELS)) {

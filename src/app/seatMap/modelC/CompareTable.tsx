@@ -102,12 +102,21 @@ export function CompareTable({
     isScrolled ? 'shadow-[2px_0_4px_rgba(4,9,44,0.06)]' : ''
   }`;
 
+  // `scrollPaddingLeft` is what makes the snap usable: a column's
+  // `scrollSnapAlign: 'start'` aligns to the *scrollport's* start edge, which sits
+  // at scrollLeft 0 — underneath the pinned label column. Without the padding every
+  // snap parked a listing column behind the labels, so a short drag swallowed the
+  // column it was meant to bring into view. Inset by the label width, a column
+  // snaps flush to the pinned column's right edge; a deliberate scroll past that
+  // still slides it under, which is what the pinning is for.
+  const scrollerStyle = { scrollSnapType: 'x proximity', scrollPaddingLeft: labelWidth };
+
   return (
     <div
       ref={scrollerRef}
       onScroll={handleScroll}
       className="scroll-gutter relative flex min-h-0 flex-1 overflow-auto"
-      style={{ scrollSnapType: 'x proximity' }}
+      style={scrollerStyle}
     >
       {/* Pinned label column: the heads cell is blank, then one cell per row key,
           then a blank foot aligning with the CTA stack. */}
